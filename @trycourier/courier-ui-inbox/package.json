@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-ui-inbox",
-  "version": "2.7.5",
+  "version": "2.7.6",
   "description": "Drop-in notification inbox as Web Components, for any framework or none. Real-time in-app notifications from Courier.",
   "exports": {
     ".": {
@@ -46,7 +46,7 @@
     "dist"
   ],
   "dependencies": {
-    "@trycourier/courier-js": "3.7.2",
+    "@trycourier/courier-js": "3.7.3",
     "@trycourier/courier-ui-core": "2.5.3"
   },
   "devDependencies": {

@@ -1,5 +1,16 @@
 # @trycourier/courier-react-17
 
+## 9.3.7
+
+### Patch Changes
+
+- Updated dependencies [[`50c4a5c`](https://github.com/trycourier/courier-web/commit/50c4a5c01ffd6e08e6073a7995f8605f3110e4e2)]:
+  - @trycourier/courier-js@3.7.3
+  - @trycourier/courier-react-components@2.3.7
+  - @trycourier/courier-ui-inbox@2.7.6
+  - @trycourier/courier-ui-preferences@1.3.5
+  - @trycourier/courier-ui-toast@2.4.4
+
 ## 9.3.6
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @trycourier/courier-ui-preferences
 
+## 1.3.5
+
+### Patch Changes
+
+- Updated dependencies [[`50c4a5c`](https://github.com/trycourier/courier-web/commit/50c4a5c01ffd6e08e6073a7995f8605f3110e4e2)]:
+  - @trycourier/courier-js@3.7.3
+
 ## 1.3.4
 
 ### Patch Changes
