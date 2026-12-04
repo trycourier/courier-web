@@ -1,5 +1,11 @@
 # @trycourier/courier-js
 
+## 3.7.3
+
+### Patch Changes
+
+- [#283](https://github.com/trycourier/courier-web/pull/283) [`50c4a5c`](https://github.com/trycourier/courier-web/commit/50c4a5c01ffd6e08e6073a7995f8605f3110e4e2) Thanks [@Gabrielgvl](https://github.com/Gabrielgvl)! - Make `Courier.shared.signIn` idempotent when the same user and client configuration are already signed in; integrators should call `signIn` once per session. Any changed sign-in input, including the JWT, still creates a new client.
+
 ## 3.7.2
 
 ### Patch Changes
