@@ -1,5 +1,6 @@
 import { CourierClient, CourierProps } from "../client/courier-client";
 import { AuthenticationListener } from '../shared/authentication-listener';
+import { getCourierApiUrls } from '../types/courier-api-urls';
 import { UUID } from "../utils/uuid";
 
 /**
@@ -23,6 +24,7 @@ export class Courier {
    * The Courier client instance
    */
   private instanceClient?: CourierClient;
+  private instanceClientKey?: string;
 
   /**
    * Client's name reported in the user agent to the Courier backend.
@@ -80,8 +82,19 @@ export class Courier {
    * @param options - The options for the Courier client
    */
   public signIn(props: CourierProps) {
-    // Sign out any existing user.
+    // Array order makes the fingerprint independent of the caller's object key order.
+    const clientKey = JSON.stringify([
+      props.userId, props.jwt, props.publicApiKey, props.tenantId, props.showLogs ?? false,
+      getCourierApiUrls(props.apiUrls), this.courierUserAgentName, this.courierUserAgentVersion
+    ]);
+
     if (this.instanceClient) {
+      if (clientKey === this.instanceClientKey) {
+        this.instanceClient.options.logger.debug('Sign in called with the same props. Keeping the current client.');
+        return;
+      }
+
+      // Sign out any existing user.
       this.instanceClient.options.logger.warn('Sign in called but there is already a user signed in. Signing out the current user.');
       this.signOut();
     }
@@ -92,6 +105,7 @@ export class Courier {
       courierUserAgentName: this.courierUserAgentName,
       courierUserAgentVersion: this.courierUserAgentVersion
     });
+    this.instanceClientKey = clientKey;
     this.notifyAuthenticationListeners({ userId: props.userId });
   }
 
@@ -104,6 +118,7 @@ export class Courier {
 
     // Clear the client.
     this.instanceClient = undefined;
+    this.instanceClientKey = undefined;
     this.notifyAuthenticationListeners({ userId: undefined });
   }
 

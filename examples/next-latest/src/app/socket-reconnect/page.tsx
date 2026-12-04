@@ -10,11 +10,11 @@ export default function Home() {
   const courier = useCourier();
   const [signInCount, setSignInCount] = useState(0);
 
-  // This is an intentional bug to reproduce an error condition - we call signIn several times for the same user.
-  // This causes:
-  //   1. The Inbox socket connection to be closed and reopened.
-  //   2. Inbox messages to be refreshed from the server.
-  //   3. The UI to reload several times.
+  // Regression check: call signIn several times with identical props for the same user.
+  // The repeated calls should be no-ops:
+  //   1. The Inbox socket connection stays open.
+  //   2. Inbox messages are not refreshed from the server.
+  //   3. The UI does not reload.
   useEffect(() => {
     if (signInCount < SIGN_IN_COUNT) {
       courier.shared.signIn({
