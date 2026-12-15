@@ -20,7 +20,7 @@ export class CourierInfoState extends CourierFactoryElement {
   }
 
   // Props
-  private _props: CourierInfoStateProps;
+  private _props!: CourierInfoStateProps;
 
   // Components
   private _title?: HTMLElement;
@@ -29,6 +29,11 @@ export class CourierInfoState extends CourierFactoryElement {
 
   constructor(props: CourierInfoStateProps) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!props) {
+      this.markAsStub();
+      return;
+    }
     this._props = props;
   }
 

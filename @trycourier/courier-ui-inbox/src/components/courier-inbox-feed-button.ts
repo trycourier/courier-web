@@ -11,10 +11,10 @@ export class CourierInboxFeedButton extends CourierBaseElement {
   }
 
   // Theme
-  private _themeSubscription: CourierInboxThemeSubscription;
+  private _themeSubscription!: CourierInboxThemeSubscription;
 
   // State
-  private _feeds: CourierInboxFeed[];
+  private _feeds!: CourierInboxFeed[];
   private _selectedFeed?: CourierInboxFeed;
 
   get selectedFeed(): CourierInboxFeed | undefined {
@@ -34,6 +34,12 @@ export class CourierInboxFeedButton extends CourierBaseElement {
 
   constructor(themeManager: CourierInboxThemeManager, feeds: CourierInboxFeed[]) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!themeManager) {
+      this.markAsStub();
+      return;
+    }
+
 
     this._feeds = feeds;
 

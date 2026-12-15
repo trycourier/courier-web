@@ -139,8 +139,8 @@ export class CourierButton extends CourierSystemThemeElement {
   }
 
   // Components
-  private _button: HTMLButtonElement;
-  private _style: HTMLStyleElement;
+  private _button!: HTMLButtonElement;
+  private _style!: HTMLStyleElement;
   /**
    * Kept so the button can restyle itself when the system theme flips.
    *
@@ -149,10 +149,16 @@ export class CourierButton extends CourierSystemThemeElement {
    * through the theme manager's subscription; a button had no equivalent, so an OS flip left
    * the actions — and only the actions — wearing the colors of the mode that had just ended.
    */
-  private _props: CourierButtonProps;
+  private _props!: CourierButtonProps;
 
   constructor(props: CourierButtonProps) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!props) {
+      this.markAsStub();
+      return;
+    }
+
     this._props = props;
     const shadow = this.attachShadow({ mode: 'open' });
 

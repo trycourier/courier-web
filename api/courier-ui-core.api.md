@@ -105,6 +105,7 @@ export class CourierBaseElement extends HTMLElementBase {
     // (undocumented)
     disconnectedCallback(): void;
     static get id(): string;
+    protected markAsStub(): void;
     protected onComponentMounted(): void;
     protected onComponentUnmounted(): void;
 }
@@ -439,6 +440,8 @@ export class CourierSystemThemeElement extends CourierBaseElement {
     get currentSystemTheme(): SystemThemeMode;
     // (undocumented)
     static get id(): string;
+    // (undocumented)
+    protected markAsStub(): void;
     // (undocumented)
     protected onComponentUnmounted(): void;
     // (undocumented)

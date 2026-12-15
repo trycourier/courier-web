@@ -9,7 +9,7 @@ export class CourierInboxMenuButton extends CourierFactoryElement {
   }
 
   // Theme
-  private _themeSubscription: CourierInboxThemeSubscription;
+  private _themeSubscription!: CourierInboxThemeSubscription;
 
   // Components
   private _style?: HTMLStyleElement;
@@ -23,6 +23,12 @@ export class CourierInboxMenuButton extends CourierFactoryElement {
 
   constructor(themeBus: CourierInboxThemeManager) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!themeBus) {
+      this.markAsStub();
+      return;
+    }
+
     this._themeSubscription = themeBus.subscribe((_: CourierInboxTheme) => {
       this.refreshTheme();
     });

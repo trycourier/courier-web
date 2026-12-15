@@ -78,6 +78,7 @@ export class CourierInboxList extends CourierBaseElement {
     // the parameterless constructor during `cloneNode()`). Guard against a missing
     // `props` so we don't throw an unhandled TypeError. See GitHub issue #150.
     if (!props) {
+      this.markAsStub();
       return;
     }
 

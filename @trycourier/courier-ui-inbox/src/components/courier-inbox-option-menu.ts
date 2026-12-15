@@ -19,15 +19,15 @@ export class CourierInboxOptionMenu extends CourierBaseElement {
   }
 
   // Theme
-  private _themeSubscription: CourierInboxThemeSubscription;
+  private _themeSubscription!: CourierInboxThemeSubscription;
 
   // State
   private _selectedIndex: number = 0;
-  private _options: CourierInboxMenuOption[];
-  private _selectable: boolean;
+  private _options!: CourierInboxMenuOption[];
+  private _selectable!: boolean;
   private _onMenuOpen?: () => void;
   private _isOpen: boolean = false;
-  private _menuType: CourierInboxOptionMenuType;
+  private _menuType!: CourierInboxOptionMenuType;
 
   // Components
   private _style?: HTMLStyleElement;
@@ -36,6 +36,12 @@ export class CourierInboxOptionMenu extends CourierBaseElement {
 
   constructor(themeManager: CourierInboxThemeManager, selectable: boolean, options: CourierInboxMenuOption[], menuType: CourierInboxOptionMenuType, onMenuOpen?: () => void) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!themeManager) {
+      this.markAsStub();
+      return;
+    }
+
 
     this._selectable = selectable;
     this._options = options;

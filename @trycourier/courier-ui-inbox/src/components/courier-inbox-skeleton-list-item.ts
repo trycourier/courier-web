@@ -7,11 +7,16 @@ export class CourierInboxSkeletonListItem extends CourierBaseElement {
     return 'courier-inbox-skeleton-list-item';
   }
 
-  private _theme: CourierInboxTheme;
+  private _theme!: CourierInboxTheme;
   private _style?: HTMLStyleElement;
 
   constructor(theme: CourierInboxTheme) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!theme) {
+      this.markAsStub();
+      return;
+    }
     this._theme = theme;
   }
 
@@ -70,11 +75,16 @@ class CourierSkeletonAnimatedRow extends CourierBaseElement {
     return 'courier-skeleton-animated-row';
   }
 
-  private _theme: CourierInboxTheme;
+  private _theme!: CourierInboxTheme;
   private _style?: HTMLStyleElement;
 
   constructor(theme: CourierInboxTheme) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!theme) {
+      this.markAsStub();
+      return;
+    }
     this._theme = theme;
   }
 

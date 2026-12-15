@@ -29,6 +29,13 @@ export class CourierSystemThemeElement extends CourierBaseElement {
     });
   }
 
+  protected markAsStub(): void {
+    super.markAsStub();
+    // A stub never unmounts, so drop the listener now instead of leaking it.
+    this._systemThemeCleanup?.();
+    this._systemThemeCleanup = undefined;
+  }
+
   protected onComponentUnmounted() {
     this._systemThemeCleanup?.();
     super.onComponentUnmounted();
