@@ -1,5 +1,14 @@
 # @trycourier/courier-ui-inbox
 
+## 2.7.7
+
+### Patch Changes
+
+- [#286](https://github.com/trycourier/courier-web/pull/286) [`53e138a`](https://github.com/trycourier/courier-web/commit/53e138a148f21e1a86f24b817815c7751d08e5a1) Thanks [@gerjunior](https://github.com/gerjunior)! - Stop the inbox, toast and button custom elements from throwing `TypeError: Cannot read properties of undefined` when the browser constructs them without arguments, for example when a page or extension calls `cloneNode()` on a tree that contains them. Such an instance now stays inert: inserting it into the page or removing it is a no-op, and it no longer listens for system theme changes.
+
+- Updated dependencies [[`53e138a`](https://github.com/trycourier/courier-web/commit/53e138a148f21e1a86f24b817815c7751d08e5a1)]:
+  - @trycourier/courier-ui-core@2.5.4
+
 ## 2.7.6
 
 ### Patch Changes
