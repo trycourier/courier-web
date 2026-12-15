@@ -8,11 +8,11 @@ export function env(key: string): string {
   return value;
 }
 
-export function getClient(tenantId?: string) {
+export function getClient(tenantId?: string, user?: { userId: string; jwt: string }) {
   return new CourierClient({
     showLogs: false,
-    userId: env('USER_ID'),
-    jwt: env('JWT'),
+    userId: user?.userId ?? env('USER_ID'),
+    jwt: user?.jwt ?? env('JWT'),
     tenantId: tenantId,
     apiUrls: {
       courier: {

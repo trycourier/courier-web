@@ -1,3 +1,4 @@
+import { correlationTag, issueUserToken, sendE2ECredentials, sendMessage, waitForTaggedInboxMessage } from './send-api';
 import { env, getClient } from './utils';
 
 describe('TrackingClient', () => {
@@ -18,10 +19,35 @@ describe('TrackingClient', () => {
     expect(result.messageId).toBeDefined();
   });
 
-  it('should post tracking url successfully', async () => {
+  // A hardcoded tracking url stops resolving once its message ages out, so mint one per run:
+  // send a message with an action, then post to that action's event-tracking url.
+  const credentials = sendE2ECredentials();
+  (credentials ? it : it.skip)('should post tracking url successfully', async () => {
+    const userId = credentials!.userId;
+    const tag = correlationTag();
+    await sendMessage(credentials!, {
+      to: { user_id: userId },
+      content: {
+        version: '2022-01-01',
+        elements: [
+          { type: 'text', content: `Tracking url test (${tag}).` },
+          { type: 'action', content: 'Open', href: 'https://example.com' },
+        ],
+      },
+      routing: { method: 'single', channels: ['inbox'] },
+      metadata: { tags: [tag] },
+    });
+
+    const recipient = getClient(undefined, { userId, jwt: await issueUserToken(credentials!, userId) });
+    const message = await waitForTaggedInboxMessage(recipient, tag);
+    const { trackingHref, trackingId } = message.actions?.[0]?.data ?? {};
+    expect(trackingHref).toBeDefined();
+    expect(trackingId).toBeDefined();
+
+    // The action's href is the /r/ redirect link; /t/ on the same host records an event.
     await courierClient.tracking.postTrackingUrl({
-      url: 'https://d949e6c0-85f8-4284-95cc-cbf36c4c29ab.ct0.app/t/zYLfXkZVSINu0pJBSrf0EjDdSGXJQ1Bx0kRg0ZJgbK-SMa4BF7x-I9-3MsSDH5NddcUhvMMbGOz5R4rrEyKESsSKO0m4MnosFZMEjWkG-Xjy5LSmO3mad4vO5Szeg04KILk5sZHEzNO5UwikXwSmvUH7VhlhrpZWJlHvJ2i-zquPlcfsVt5C3XBP1_08ep_90gqQ40CbjW0r5JQrVHm43BV2l-WIg8CJ6eNYp4nGTtc_h1_idE-WMenw2TPpuTELIoTD5EtP8X2eKszcQ5nBQvnUxL15MnrZVSkq8-BYewOufSbewTt2bGTUbnFRDtqrrh9mUmgYHmxPnyfL9PKnPA',
+      url: new URL(`/t/${trackingId}`, trackingHref).toString(),
       event: 'CLICKED'
     });
-  });
+  }, 420_000);
 });
