@@ -14,11 +14,16 @@ export class CourierInboxListItemMenu extends CourierBaseElement {
   }
 
   // State
-  private _theme: CourierInboxTheme;
+  private _theme!: CourierInboxTheme;
   private _options: CourierInboxListItemActionMenuOption[] = [];
 
   constructor(theme: CourierInboxTheme) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!theme) {
+      this.markAsStub();
+      return;
+    }
     this._theme = theme;
   }
 

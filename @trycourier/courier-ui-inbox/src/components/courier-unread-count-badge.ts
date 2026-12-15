@@ -11,8 +11,8 @@ export class CourierUnreadCountBadge extends CourierBaseElement {
   }
 
   // Theme
-  private _themeSubscription: CourierInboxThemeSubscription;
-  private _location: CourierUnreadCountBadgeLocation;
+  private _themeSubscription!: CourierInboxThemeSubscription;
+  private _location!: CourierUnreadCountBadgeLocation;
 
   // State
   private _count: number = 0;
@@ -28,6 +28,12 @@ export class CourierUnreadCountBadge extends CourierBaseElement {
 
   constructor(props: { themeBus: CourierInboxThemeManager, location: CourierUnreadCountBadgeLocation }) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!props) {
+      this.markAsStub();
+      return;
+    }
+
     this._location = props.location;
 
     this._themeSubscription = props.themeBus.subscribe((_: CourierInboxTheme) => {

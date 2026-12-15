@@ -9,10 +9,10 @@ export class CourierInboxOptionMenuItem extends CourierBaseElement {
   }
 
   // State
-  private _option: CourierInboxMenuOption;
-  private _isSelectedable: boolean;
+  private _option!: CourierInboxMenuOption;
+  private _isSelectedable!: boolean;
   private _isSelected?: boolean;
-  private _theme: CourierInboxThemeManager;
+  private _theme!: CourierInboxThemeManager;
 
   // Components
   private _content?: HTMLDivElement;
@@ -22,6 +22,12 @@ export class CourierInboxOptionMenuItem extends CourierBaseElement {
 
   constructor(props: { option: CourierInboxMenuOption, selectable: boolean, isSelected: boolean, themeManager: CourierInboxThemeManager }) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!props) {
+      this.markAsStub();
+      return;
+    }
+
     this._option = props.option;
     this._isSelected = props.isSelected;
     this._isSelectedable = props.selectable;

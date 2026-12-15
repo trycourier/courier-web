@@ -17,8 +17,8 @@ export class CourierInboxListItem extends CourierBaseElement {
   }
 
   // State
-  private _themeManager: CourierInboxThemeManager;
-  private _theme: CourierInboxTheme;
+  private _themeManager!: CourierInboxThemeManager;
+  private _theme!: CourierInboxTheme;
   private _message: InboxMessage | null = null;
   private _isMobile: boolean = false;
   private _canClick: boolean = false;
@@ -49,6 +49,12 @@ export class CourierInboxListItem extends CourierBaseElement {
 
   constructor(themeManager: CourierInboxThemeManager, canClick: boolean, _canLongPress: boolean, listItemActions?: CourierInboxListItemAction[]) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!themeManager) {
+      this.markAsStub();
+      return;
+    }
+
     this._canClick = canClick;
     // this._canLongPress = canLongPress;
     this._themeManager = themeManager;

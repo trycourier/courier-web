@@ -36,6 +36,37 @@ describe('courier-toast-item', () => {
     }
   });
 
+  // The browser builds custom elements with no args on cloneNode() / HTML parse.
+  it('does not throw when constructed without props', () => {
+    expect(() => new (CourierToastItem as any)()).not.toThrow();
+    expect(() => new (customElements.get('courier-button') as any)()).not.toThrow();
+  });
+
+  it('drops the system-theme listener of a no-props button so a theme flip cannot reach it', () => {
+    const handlers = new Set<(e: { matches: boolean }) => void>();
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, h: any) => handlers.add(h),
+      removeEventListener: (_: string, h: any) => handlers.delete(h),
+    })) as any;
+    try {
+      new (customElements.get('courier-button') as any)();
+      expect(handlers.size).toBe(0);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('keeps a no-props instance inert when it is inserted and removed', () => {
+    const stubs = [new (CourierToastItem as any)(), new (customElements.get('courier-button') as any)()];
+    expect(() => {
+      stubs.forEach((el) => document.body.appendChild(el));
+      stubs.forEach((el) => el.remove());
+    }).not.toThrow();
+  });
+
   describe('onComponentMounted', () => {
     it('should render a component', () => {
       const item = new CourierToastItem({

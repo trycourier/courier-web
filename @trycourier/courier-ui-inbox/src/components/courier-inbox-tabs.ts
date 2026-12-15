@@ -11,13 +11,13 @@ export class CourierInboxTabs extends CourierBaseElement {
   }
 
   // Theme
-  private _themeManager: CourierInboxThemeManager;
-  private _themeSubscription: CourierInboxThemeSubscription;
+  private _themeManager!: CourierInboxThemeManager;
+  private _themeSubscription!: CourierInboxThemeSubscription;
 
   private _selectedTabId?: string;
   private _tabs: CourierInboxTab[] = [];
-  private _onTabClick: (tab: CourierInboxTab) => void;
-  private _onTabReselected: (tab: CourierInboxTab) => void;
+  private _onTabClick!: (tab: CourierInboxTab) => void;
+  private _onTabReselected!: (tab: CourierInboxTab) => void;
   private _tabBadges: Map<string, CourierUnreadCountBadge> = new Map();
 
   // Components
@@ -29,6 +29,12 @@ export class CourierInboxTabs extends CourierBaseElement {
 
   constructor(props: { themeManager: CourierInboxThemeManager, onTabClick: (tab: CourierInboxTab) => void, onTabReselected: (tab: CourierInboxTab) => void }) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!props) {
+      this.markAsStub();
+      return;
+    }
+
     this._themeManager = props.themeManager;
     this._onTabClick = props.onTabClick;
     this._onTabReselected = props.onTabReselected;

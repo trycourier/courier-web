@@ -16,16 +16,16 @@ export class CourierToastItem extends CourierBaseElement {
   /** How long the exit animation runs before a dismissed toast's element is removed. */
   private static readonly dismissAnimationTimeoutMs = TOAST_DISMISS_ANIMATION_MS;
 
-  private _themeManager: CourierToastThemeManager;
-  private _themeSubscription: CourierToastThemeSubscription;
-  private _message: InboxMessage;
+  private _themeManager!: CourierToastThemeManager;
+  private _themeSubscription!: CourierToastThemeSubscription;
+  private _message!: InboxMessage;
   private _customToastItemContent?: (props: CourierToastItemFactoryProps) => HTMLElement;
 
   /** Whether this toast item is auto-dismissed. */
-  private readonly _autoDismiss: boolean;
+  private readonly _autoDismiss!: boolean;
 
   /** The timeout before the toast item is auto-dismissed, applicable if _autoDismiss is true. */
-  private readonly _autoDismissTimeoutMs: number;
+  private readonly _autoDismissTimeoutMs!: number;
 
   // Auto-dismiss countdown state. The countdown only runs while this item is the
   // top of the stack and the cursor is away; otherwise it's paused and resumes
@@ -50,6 +50,12 @@ export class CourierToastItem extends CourierBaseElement {
   }) {
 
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!props) {
+      this.markAsStub();
+      return;
+    }
+
     this._message = props.message;
     this._autoDismiss = props.autoDismiss;
     this._autoDismissTimeoutMs = props.autoDismissTimeoutMs;

@@ -28,17 +28,29 @@ export class CourierBaseElement extends HTMLElementBase {
   /** Prevents double-initialisation when the node is re-inserted. */
   #isInitialised = false;
 
+  /** Set for an instance the browser built without constructor args (cloneNode / HTML parse). */
+  #isStub = false;
+
+  /**
+   * Call from a constructor that got no args. The instance stays inert: its lifecycle
+   * hooks never run, so a clone that is later inserted or removed doesn't throw.
+   */
+  protected markAsStub(): void {
+    this.#isStub = true;
+  }
+
   /* ------------------------------------------------------------------ */
   /*  Custom-elements lifecycle hooks                                   */
   /* ------------------------------------------------------------------ */
 
   connectedCallback() {
-    if (this.#isInitialised) return;
+    if (this.#isStub || this.#isInitialised) return;
     this.#isInitialised = true;
     this.onComponentMounted?.();
   }
 
   disconnectedCallback() {
+    if (this.#isStub) return;
     this.#isInitialised = false;
     this.onComponentUnmounted?.();
   }

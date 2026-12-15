@@ -8,11 +8,16 @@ export class CourierInboxSkeletonList extends CourierFactoryElement {
     return 'courier-inbox-skeleton-list';
   }
 
-  private _theme: CourierInboxTheme;
+  private _theme!: CourierInboxTheme;
   private _style?: HTMLStyleElement;
 
   constructor(theme: CourierInboxTheme) {
     super();
+    // The browser builds custom elements with no args on cloneNode() / HTML parse (GitHub #150).
+    if (!theme) {
+      this.markAsStub();
+      return;
+    }
     this._theme = theme;
   }
 
