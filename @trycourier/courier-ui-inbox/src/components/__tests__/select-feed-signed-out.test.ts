@@ -77,20 +77,43 @@ describe("Selecting a feed or tab", () => {
     expect(inbox.getHeaderFeeds().find(feed => feed.isSelected)?.feedId).toBe("archive_feed");
   });
 
-  it("reports a failed load instead of rejecting unhandled", async () => {
+  it("shows the error state for a failed load instead of rejecting unhandled", async () => {
     const inbox = mountInbox();
     jest.spyOn(CourierInboxDatastore.shared, "load").mockRejectedValue(new Error("Network down"));
     Courier.shared.signIn({ userId: "user-1", jwt: "test-jwt" });
-    const warn = jest.spyOn(Courier.shared.client!.options.logger, "warn").mockImplementation(() => {});
+    jest.spyOn(Courier.shared.client!.options.logger, "warn").mockImplementation(() => {});
+    const error = jest.spyOn(Courier.shared.client!.options.logger, "error").mockImplementation(() => {});
     await settle();
-    // Signing in refreshes the inbox, and that refresh fails (and warns) too.
-    warn.mockClear();
 
     inbox.selectFeed("archive_feed");
     await settle();
 
     expect(unhandled).toEqual([]);
-    expect(warn).toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith("Inbox failed to load tab", expect.any(Error));
+    // The list shows its error state rather than a loading skeleton that never resolves.
+    expect(inbox.querySelector("courier-inbox-list courier-info-state")).not.toBeNull();
+  });
+
+  it("doesn't show a stale failure on a tab the user has moved on from", async () => {
+    const inbox = mountInbox();
+    let rejectArchive!: (err: Error) => void;
+    jest.spyOn(CourierInboxDatastore.shared, "load").mockImplementation((props) => {
+      if (props?.datasetIds?.includes("archived_messages")) {
+        return new Promise<void>((_, reject) => { rejectArchive = reject; });
+      }
+      return Promise.resolve();
+    });
+    Courier.shared.signIn({ userId: "user-1", jwt: "test-jwt" });
+    jest.spyOn(Courier.shared.client!.options.logger, "error").mockImplementation(() => {});
+    await settle();
+
+    inbox.selectFeed("archive_feed");
+    inbox.selectFeed("inbox_feed");
+    rejectArchive(new Error("Network down"));
+    await settle();
+
+    expect(unhandled).toEqual([]);
+    expect(inbox.querySelector("courier-inbox-list courier-info-state")).toBeNull();
   });
 
 });

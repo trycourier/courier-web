@@ -60,8 +60,14 @@ export function releaseScopedStyle(component: string, scope: string): void {
   const entry = scopedStyles.get(key);
   if (!entry) return;
   entry.users--;
-  if (entry.users <= 0) {
-    entry.el.remove();
-    scopedStyles.delete(key);
-  }
+  if (entry.users > 0) return;
+  // Wait a microtask before removing. A re-render drops every section and topic
+  // and adds new ones in the same task; removing the tag right away would
+  // re-create it at the end of <head>, ahead of host CSS added after it.
+  queueMicrotask(() => {
+    if (scopedStyles.get(key) === entry && entry.users <= 0) {
+      entry.el.remove();
+      scopedStyles.delete(key);
+    }
+  });
 }

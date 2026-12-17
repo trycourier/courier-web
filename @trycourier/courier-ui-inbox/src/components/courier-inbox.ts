@@ -596,8 +596,12 @@ export class CourierInbox extends CourierBaseElement {
     // Update components
     this._header?.tabs?.setSelectedTab(tabId);
     this.reloadListForTab().catch((err) => {
-      // Loading the tab can fail (e.g. network). Handle to avoid an unhandled rejection.
-      Courier.shared.client?.options.logger?.warn?.('Inbox failed to load tab', err);
+      // Loading the tab can fail (e.g. network). Show the list's error state, unless
+      // the user has moved on to another tab, instead of leaving the skeleton up.
+      Courier.shared.client?.options.logger?.error?.('Inbox failed to load tab', err);
+      if (this._currentTabId === tabId) {
+        this._list?.setError(err instanceof Error ? err : new Error(String(err)));
+      }
     });
   }
 

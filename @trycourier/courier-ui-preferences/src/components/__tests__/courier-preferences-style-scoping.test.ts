@@ -90,7 +90,7 @@ describe("courier-preferences style scoping", () => {
     expect(colorOf(dark, "courier-info-state h2")).toBe(defaultDarkTheme.empty!.title!.font!.color);
   });
 
-  it("removes an element's styles once nothing uses them", () => {
+  it("removes an element's styles once nothing uses them", async () => {
     const el = mount("dark", pageWithTopic());
     const scope = el.getAttribute("data-courier-preferences-theme");
     expect(scope).toBeTruthy();
@@ -101,6 +101,29 @@ describe("courier-preferences style scoping", () => {
     expect(scopedStyles()).toHaveLength(3);
 
     el.remove();
+    // Removal waits a microtask, so a re-render that drops and re-adds the
+    // children in one go keeps the same tags.
+    await Promise.resolve();
     expect(scopedStyles()).toHaveLength(0);
+  });
+
+  it("keeps the same style tags, in place, across a re-render", () => {
+    const el = mount("light", pageWithTopic());
+    const scope = el.getAttribute("data-courier-preferences-theme");
+    const topicStyle = () =>
+      document.head.querySelector(`style[data-courier-preferences-topic][data-courier-preferences-theme="${scope}"]`);
+    const before = topicStyle();
+    expect(before).not.toBeNull();
+
+    // Host CSS added after mount, at the same specificity as the component's
+    // rules, wins by coming later. A re-render mustn't jump ahead of it.
+    const hostOverride = document.createElement("style");
+    document.head.appendChild(hostOverride);
+
+    el.setPreviewData(pageWithTopic());
+
+    expect(topicStyle()).toBe(before);
+    expect(before!.compareDocumentPosition(hostOverride) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    hostOverride.remove();
   });
 });
