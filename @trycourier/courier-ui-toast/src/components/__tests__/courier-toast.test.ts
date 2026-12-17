@@ -67,6 +67,35 @@ describe("courier-toast", () => {
     });
   });
 
+  describe("removeMessage", () => {
+    it("should remove a custom toast item when non-element nodes sit beside it", () => {
+      // Angular's <ng-content> leaves a comment node inside the toast element.
+      toast.appendChild(document.createComment(""));
+      toast.setToastItem(() => {
+        const el = document.createElement("div");
+        el.id = "custom-item";
+        return el;
+      });
+
+      CourierToastDatastore.shared.addMessage(INBOX_MESSAGE);
+      expect(document.getElementById("custom-item")).not.toBeNull();
+
+      CourierToastDatastore.shared.removeMessage(INBOX_MESSAGE);
+      expect(document.getElementById("custom-item")).toBeNull();
+    });
+
+    it("should remove every custom toast item for the message", () => {
+      toast.setToastItem(() => document.createElement("div"));
+
+      CourierToastDatastore.shared.addMessage(INBOX_MESSAGE);
+      CourierToastDatastore.shared.addMessage(INBOX_MESSAGE);
+      expect(toast.querySelectorAll('[data-courier-message-id="1"]')).toHaveLength(2);
+
+      CourierToastDatastore.shared.removeMessage(INBOX_MESSAGE);
+      expect(toast.querySelectorAll('[data-courier-message-id="1"]')).toHaveLength(0);
+    });
+  });
+
   describe("onToastItemClick", () => {
     it("should call the handler with the added message and element", () => {
       const clickCallback = jest.fn();
