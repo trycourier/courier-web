@@ -18,7 +18,7 @@ A subset of `examples/*` are **framework-SDK showcases**: the same catalogue of 
 
 **`react-latest` is the source of truth.** It has the most complete catalogue. When syncing, diff against it: any route/page it has, the others should have too (translated to their framework).
 
-> The non-showcase examples — `web-js` (vanilla web-components playground), `next-latest`, `next-12` (SSR-focused), and `designer` — are NOT part of this parity contract. Don't force their structure to match.
+> The non-showcase examples — `web-js` (vanilla web-components playground), `next-latest`, and `designer` — are NOT part of this parity contract. Don't force their structure to match.
 
 ## The parity contract
 

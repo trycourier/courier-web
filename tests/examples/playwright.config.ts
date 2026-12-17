@@ -38,14 +38,6 @@ export const apps: ExampleApp[] = [
     extraRoutes: ['/', '/socket-reconnect', '/popup-menu', '/ref'],
   },
   {
-    name: 'next-12',
-    port: 4306,
-    output: 'examples/next-12/.next/BUILD_ID',
-    command: 'yarn workspace next-12 run start --hostname 127.0.0.1 --port 4306',
-    catalog: '/examples',
-    extraRoutes: ['/', '/popup-menu'],
-  },
-  {
     // Plain static files with no fallback, like most static hosts: a link to a
     // page the build didn't emit is a 404 here, not a copy of the home page.
     name: 'web-js',

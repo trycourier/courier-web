@@ -11,7 +11,7 @@ packages belong in that repo, not here.
 | Path | What |
 | --- | --- |
 | `@trycourier/*` | The published packages (`courier-js`, `courier-ui-core`, `courier-ui-inbox`, `courier-ui-toast`, `courier-ui-preferences`, `courier-react`, `courier-react-17`, `courier-react-components`, `courier-vue`, `courier-angular`) |
-| `examples/*` | Runnable example apps (`web-js`, `vue`, `angular`, `react-latest`, `react-17`, `next-latest`, `next-12`) |
+| `examples/*` | Runnable example apps (`web-js`, `vue`, `angular`, `react-latest`, `react-17`, `next-latest`) |
 | `designer/` | Internal theming/designer app |
 | `api/*.api.md` | Committed API Extractor reports — CI fails if these drift |
 | `.agents/skills/` | Task-specific instructions (`.claude/skills` is a symlink to it) |
