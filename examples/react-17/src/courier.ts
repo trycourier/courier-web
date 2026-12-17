@@ -1,6 +1,6 @@
 import { getCourierApiUrlsForRegion, type CourierProps } from '@trycourier/courier-react-17';
 
-// The whole app signs in once (see App.tsx) as the test user in .env, so the demo
+// The whole app signs in once (see Layout.tsx) as the test user in .env, so the demo
 // pages only show their feature. In your app, sign in after your own login, with a
 // short-lived JWT your backend mints for that user.
 

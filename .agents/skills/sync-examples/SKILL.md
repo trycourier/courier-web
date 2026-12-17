@@ -1,6 +1,6 @@
 ---
 name: sync-examples
-description: Keep the framework-SDK showcase example apps (react-latest, react-17, vue, and angular) at feature parity — the same set of demo pages and routes, one per SDK. Use whenever you add, change, or remove a demo in one showcase example (a new route/page, a themed variant, a custom-renderer demo, etc.) so the change is mirrored across the others, or when auditing that the showcases are in sync.
+description: Keep the framework-SDK showcase example apps (react-latest, react-17, vue, angular, and next-latest) at feature parity — the same set of demo pages and routes, one per SDK. Use whenever you add, change, or remove a demo in one showcase example (a new route/page, a themed variant, a custom-renderer demo, etc.) so the change is mirrored across the others, or when auditing that the showcases are in sync.
 ---
 
 # Keep the showcase examples in sync
@@ -12,19 +12,29 @@ A subset of `examples/*` are **framework-SDK showcases**: the same catalogue of 
 | `react-latest`  | `@trycourier/courier-react`    | react-router-dom | JSX |
 | `react-17`      | `@trycourier/courier-react-17` | react-router-dom | JSX |
 | `vue`           | `@trycourier/courier-vue`      | vue-router      | `h()` functions |
-| `angular`       | `@trycourier/courier-angular`* | Angular router  | `TemplateRef` / `@ContentChild` |
-
-\* `courier-angular` may not exist yet — only sync the examples whose SDK ships.
+| `angular`       | `@trycourier/courier-angular`  | Angular router  | `<ng-template>` children |
+| `next-latest`   | `@trycourier/courier-react`    | App Router (file-based) | JSX |
 
 **`react-latest` is the source of truth.** It has the most complete catalogue. When syncing, diff against it: any route/page it has, the others should have too (translated to their framework).
 
-> The non-showcase examples — `web-js` (vanilla web-components playground), `next-latest`, and `designer` — are NOT part of this parity contract. Don't force their structure to match.
+> `web-js` (plain HTML pages on the web components) is NOT part of this parity contract. It has its own catalog in `src/catalog.js`. Port a demo there when the web components gain the feature, but don't force its structure to match.
+
+Each showcase has the same skeleton:
+
+| Piece | react-latest | vue | angular | next-latest |
+| --- | --- | --- | --- | --- |
+| Catalog (routes, titles, descriptions, source file) | `src/catalog.tsx` | `src/catalog.ts` | `src/app/catalog.ts` | `src/catalog.ts` |
+| Sign-in, setup notice, page header | `src/Layout.tsx` | `src/Layout.vue` | `src/app/layout.component.ts` | `src/app/shell.tsx` |
+| `.env` reading (`missingEnv`, `signInProps`, region) | `src/courier.ts` | `src/courier.ts` | `src/app/courier.ts` | `src/courier.ts` |
+| Styles | `src/index.css` | `src/styles.css` | `src/styles.css` | `src/app/globals.css` |
+
+The stylesheet is the same file in every showcase. Change it in `react-latest` and copy it to the others.
 
 ## The parity contract
 
 1. **Same route paths.** Each showcase's catalog must list the identical set of paths as `react-latest/src/catalog.tsx`. The catalog drives the `Examples` index page, the routes, and each page's header (title, description, source link); the `Home` page is the entry point.
 2. **Same demos.** Each route renders the framework-native equivalent of the same react-latest page — same feature, same copy (with the framework name swapped), same inline styling/intent.
-3. **Same credentials wiring.** Authenticate with `VITE_USER_ID` / `VITE_JWT` (Vite) or `NEXT_PUBLIC_*` (Next). `vue`/`angular`/`web-js` share one `.env` via Vite's `envDir: ../web-js`; see [add-example-app](../add-example-app/SKILL.md).
+3. **Same credentials wiring.** Authenticate with `VITE_USER_ID` / `VITE_JWT` (Vite) or `NEXT_PUBLIC_*` (Next). `vue`/`angular`/`web-js` share one `.env` via Vite's `envDir: ../web-js`; see [add-example-app](../add-example-app/SKILL.md). Every app renders signed out, with the setup notice, so a fresh clone works before any `.env` exists.
 
 ## Workflow: porting a change across showcases
 
@@ -45,6 +55,19 @@ When you add/change a demo in one showcase (usually `react-latest`):
 - **Element ref** (react-latest `ElementRef.tsx` reaches the underlying web component via a React ref): use a template ref to the component and call the exposed `getElement()`.
 - **Idioms**: `useState`→`ref`; `useEffect(fn, [])`→`onMounted`; `useEffect(fn, [deps])`→`watch`; `react-router-dom` (`BrowserRouter`/`Routes`/`Route`/`Link`/`useNavigate`) → `vue-router` (`createRouter`/`createWebHistory`, `<router-link>`, `useRouter().push`). Pages are `<script setup lang="ts">` SFCs; `App.vue` renders `<router-view />`; routes live in `src/router.ts`.
 
+## React → Angular (`courier-react` → `courier-angular`)
+
+- **Components** are `<courier-inbox>`, `<courier-inbox-popup-menu>`, `<courier-toast>`, and `<courier-preferences>` from `@trycourier/courier-angular`, imported into a standalone component. Inputs take plain objects: `[lightTheme]="theme"`, `[feeds]="feeds"`.
+- **Render props** become `<ng-template #name let-props>` children: `#header`, `#listItem`, `#emptyState`, `#loadingState`, `#errorState`, `#paginationItem`, `#menuButton`, `#toastItem`, `#toastItemContent`.
+- **Events** are outputs: `(messageClick)`, `(messageActionClick)`, `(toastItemActionClick)`.
+- **`useCourier()`** becomes `inject(CourierService)`: `auth$`, `inbox$`, `toast$` observables (wrap with `toSignal`), plus methods such as `readMessage` and `fetchNextPageOfMessages`.
+- **Element ref**: the host element is the web component. Reach it with `@ViewChild(CourierInboxComponent, { read: ElementRef })`.
+- **Markdown**: bind with `[innerHTML]`. Angular sanitizes it.
+
+## React → Next.js (`next-latest`)
+
+Each demo is `src/app/examples/<slug>/page.tsx` with `'use client'` at the top, and the same body as the React page. Swap `useNavigate` for `useRouter` from `next/navigation`, and import SVG icons from `@/icons` (strings) instead of `?raw`. Read env vars by full name (`process.env.NEXT_PUBLIC_USER_ID`), since Next inlines only those.
+
 ## React 18 → React 17 (`courier-react` → `courier-react-17`)
 
 Nearly mechanical: swap the import specifier to `@trycourier/courier-react-17` and pin React 17-compatible deps. The component/hook API is identical; the only real difference is the SDK's internal render bridge (legacy `ReactDOM.render` vs `createRoot`), which is invisible to the example. Keep page code otherwise identical.
@@ -52,13 +75,18 @@ Nearly mechanical: swap the import specifier to `@trycourier/courier-react-17` a
 ## Verify
 
 ```bash
-# Route parity: the catalog path lists should match.
-grep -oE "path: '/examples[^']*'" examples/react-latest/src/catalog.tsx | sort
+# Route parity: every showcase's catalog lists the same paths.
+diff <(grep -oE "path: '/examples[^']*'" examples/react-latest/src/catalog.tsx | sort) \
+     <(grep -oE "path: '/examples[^']*'" examples/vue/src/catalog.ts | sort)
 
-# Each touched showcase must build cleanly:
-yarn workspace react-latest run build
-yarn workspace vue run build
+# Build, type-check, and lint the apps you touched (or all of them with no arguments):
+./scripts/check-examples.sh react-latest vue
+
+# Then load every catalog page in a browser and fail on console errors:
+yarn test:examples --project react-latest --project vue
 ```
+
+CI runs both on every pull request (`.github/workflows/examples.yml`).
 
 If `@trycourier/*` modules fail to resolve, build the packages first — see [sync-packages](../sync-packages/SKILL.md).
 
