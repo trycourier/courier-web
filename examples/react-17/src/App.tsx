@@ -1,88 +1,24 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import Home from './Home';
-import InboxDefault from './InboxDefault';
-import InboxPopupMenuDefault from './InboxPopupMenuDefault';
-import InboxActions from './InboxActions';
-import CustomHeight from './CustomHeight';
-import InboxTheme from './InboxTheme';
-import PopupMenuTheme from './PopupMenuTheme';
-import Alignment from './Alignment';
-import CustomListItems from './CustomListItems';
-import CustomHeader from './CustomHeader';
-import ElementRef from './ElementRef';
-import CustomMenuButton from './CustomMenuButton';
-import CustomOther from './CustomOther';
-import PopupCustomListItem from './PopupCustomListItem';
-import MarkdownListItemInbox from './MarkdownListItem';
-import ToastBasic from './ToastBasic';
-import ToastThemed from './ToastThemed';
-import ToastCustom from './ToastCustom';
-import ToastAutoDismiss from './ToastAutoDismiss';
-import Hooks from './Hooks';
-import InboxCustomFeed from './InboxCustomFeed';
-import InboxCustomTabs from './InboxCustomTabs';
-import PopupCustomFeed from './PopupCustomFeed';
-import PreferencesDefault from './PreferencesDefault';
-import PreferencesStyled from './PreferencesStyled';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Examples from './Examples';
+import Home from './Home';
+import Layout from './Layout';
+import { examples } from './catalog';
+import ToastCustom from './ToastCustom';
 
-function App() {
+export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Root index (matches next-latest pattern) */}
-        <Route path="/" element={<Home />} />
-        <Route path="/examples" element={<Examples />} />
-
-        {/* Inbox default */}
-        <Route path="/examples/inbox" element={<InboxDefault />} />
-
-        {/* Default / popup menu examples */}
-        <Route path="/examples/inbox-popup-menu" element={<InboxPopupMenuDefault />} />
-
-        {/* Custom feeds & combinations */}
-        <Route path="/examples/inbox-custom-feed" element={<InboxCustomFeed />} />
-        <Route path="/examples/inbox-custom-tabs" element={<InboxCustomTabs />} />
-        <Route path="/examples/inbox-popup-menu-custom-feed" element={<PopupCustomFeed />} />
-
-        {/* Themed / layout examples */}
-        <Route path="/examples/inbox-custom-height" element={<CustomHeight />} />
-        <Route path="/examples/inbox-theme" element={<InboxTheme />} />
-        <Route path="/examples/inbox-popup-menu-theme" element={<PopupMenuTheme />} />
-
-        {/* Alignment & positioning */}
-        <Route path="/examples/inbox-actions" element={<InboxActions />} />
-        <Route path="/examples/alignment" element={<Alignment />} />
-
-        {/* Custom renderers */}
-        <Route path="/examples/inbox-list-item" element={<CustomListItems />} />
-        <Route path="/examples/inbox-header" element={<CustomHeader />} />
-
-        {/* Element ref / advanced */}
-        <Route path="/examples/element-ref" element={<ElementRef />} />
-
-        {/* Popup menu customization */}
-        <Route path="/examples/inbox-popup-menu-button" element={<CustomMenuButton />} />
-        <Route path="/examples/inbox-popup-list-item" element={<PopupCustomListItem />} />
-        <Route path="/examples/inbox-popup-everything-else" element={<CustomOther />} />
-
-        {/* Content / markdown examples */}
-        <Route path="/examples/markdown" element={<MarkdownListItemInbox />} />
-
-        {/* Preferences */}
-        <Route path="/examples/preferences" element={<PreferencesDefault />} />
-        <Route path="/examples/preferences-styled" element={<PreferencesStyled />} />
-
-        {/* Toast & hooks */}
-        <Route path="/examples/toast-basic" element={<ToastBasic />} />
-        <Route path="/examples/toast-themed" element={<ToastThemed />} />
-        <Route path="/examples/toast-custom" element={<ToastCustom />} />
-        <Route path="/examples/toast-auto-dismiss" element={<ToastAutoDismiss />} />
-        <Route path="/examples/toast" element={<ToastCustom />} />
-        <Route path="/examples/hooks" element={<Hooks />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/examples" element={<Examples />} />
+          {examples.map(example => (
+            <Route key={example.path} path={example.path} element={example.element} />
+          ))}
+          {/* Older links point here. */}
+          <Route path="/examples/toast" element={<ToastCustom />} />
+        </Route>
       </Routes>
     </BrowserRouter>
-  )
+  );
 }
-
-export default App;
