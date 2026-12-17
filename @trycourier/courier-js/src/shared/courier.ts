@@ -113,7 +113,8 @@ export class Courier {
    * Sign out of Courier
    */
   public signOut() {
-    // Close the socket client.
+    // Stop Conversations' polling and timers, then close the socket client.
+    this.instanceClient?.conversations.disconnect();
     this.instanceClient?.inbox.socket?.close();
 
     // Clear the client.

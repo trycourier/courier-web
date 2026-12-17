@@ -1,5 +1,5 @@
 import { CourierClientOptions } from '../client/courier-client';
-import { ClientAction, ClientMessageEnvelope, Config, ConfigResponseEnvelope, InboxMessageEvent, InboxMessageEventEnvelope, ServerAction, ServerActionEnvelope, ServerMessage, ServerResponseEnvelope } from '../types/socket/protocol/messages';
+import { ClientAction, ClientMessageEnvelope, Config, ConfigResponseEnvelope, InboxMessageEvent, InboxMessageEventEnvelope, ProductEventEnvelope, ServerAction, ServerActionEnvelope, ServerMessage, ServerResponseEnvelope } from '../types/socket/protocol/messages';
 import { CLOSE_CODE_NORMAL_CLOSURE } from '../types/socket/protocol/errors';
 import { UUID } from '../utils/uuid';
 import { CourierSocket } from './courier-socket';
@@ -37,6 +37,16 @@ export class CourierInboxSocket extends CourierSocket {
    */
   private messageEventListeners: ((message: InboxMessageEventEnvelope) => void)[] = [];
 
+  /**
+   * Listeners for `{type, data}` events other products (e.g. Conversations) send over this socket.
+   * Unlike message event listeners, these survive a close, so their owners hear events again after
+   * an automatic reconnect.
+   */
+  private productEventListeners: ((event: ProductEventEnvelope) => void)[] = [];
+
+  /** Listeners told when the socket opens (`true`) or closes (`false`). Also kept across closes. */
+  private connectionListeners: ((open: boolean) => void)[] = [];
+
   /** Server-provided configuration for the client. */
   private config: Config | null = null;
 
@@ -59,6 +69,8 @@ export class CourierInboxSocket extends CourierSocket {
 
     // Subscribe to all events for the user.
     this.sendSubscribe();
+
+    CourierInboxSocket.notify(this.connectionListeners, true);
 
     return Promise.resolve();
   }
@@ -99,6 +111,11 @@ export class CourierInboxSocket extends CourierSocket {
       }
     }
 
+    // ProductEventEnvelope
+    if ('type' in data && typeof data.type === 'string' && !('event' in data)) {
+      CourierInboxSocket.notify(this.productEventListeners, data as ProductEventEnvelope);
+    }
+
     // Restart the ping interval if a message is received from the server.
     this.restartPingInterval();
 
@@ -114,6 +131,8 @@ export class CourierInboxSocket extends CourierSocket {
 
     // Clear any outstanding pings.
     this.pingTransactionManager.clearOutstandingRequests();
+
+    CourierInboxSocket.notify(this.connectionListeners, false);
 
     return Promise.resolve();
   }
@@ -178,6 +197,45 @@ export class CourierInboxSocket extends CourierSocket {
     return () => {
       this.removeMessageEventListener(listener);
     };
+  }
+
+  /**
+   * Adds a listener for `{type, data}` product events (e.g. `conversation:updated`).
+   *
+   * @returns A function that removes this listener
+   */
+  public addProductEventListener(listener: (event: ProductEventEnvelope) => void): () => void {
+    return CourierInboxSocket.addTo(this.productEventListeners, listener);
+  }
+
+  /**
+   * Adds a listener called with `true` when the socket opens and `false` when it closes.
+   *
+   * @returns A function that removes this listener
+   */
+  public addConnectionListener(listener: (open: boolean) => void): () => void {
+    return CourierInboxSocket.addTo(this.connectionListeners, listener);
+  }
+
+  private static addTo<T>(listeners: T[], listener: T): () => void {
+    listeners.push(listener);
+    return () => {
+      const index = listeners.indexOf(listener);
+      if (index > -1) {
+        listeners.splice(index, 1);
+      }
+    };
+  }
+
+  /** Calls each listener, so one that throws can't stop the others or the socket's own handling. */
+  private static notify<T>(listeners: ((value: T) => void)[], value: T): void {
+    for (const listener of [...listeners]) {
+      try {
+        listener(value);
+      } catch {
+        // A listener's error is its owner's to handle.
+      }
+    }
   }
 
   /**

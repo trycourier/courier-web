@@ -56,7 +56,20 @@ import {
   InboxActionStyle,
   CourierGetInboxMessagesQueryFilter,
 } from './types/inbox';
-import { InboxMessageEvent, InboxMessageEventEnvelope } from './types/socket/protocol/messages';
+import { InboxMessageEvent, InboxMessageEventEnvelope, ProductEventEnvelope } from './types/socket/protocol/messages';
+import {
+  Conversation,
+  ConversationList,
+  ConversationMessage,
+  ConversationMessageContent,
+  ConversationMessageList,
+  ConversationParticipant,
+  ConversationPendingMessage,
+  ConversationsChange,
+  ConversationsPaging,
+  ConversationStatus,
+  ConversationViewer,
+} from './types/conversations';
 import { CourierTrackingEvent } from './types/tracking-event';
 
 // Client
@@ -67,6 +80,8 @@ import { PreferenceClient } from './client/preference-client';
 import { InboxClient } from './client/inbox-client';
 import { ListClient } from './client/list-client';
 import { TrackingClient } from './client/tracking-client';
+import { ConversationsClient } from './client/conversations-client';
+import { CourierRequestError } from './utils/request';
 
 export type {
   CourierProps,
@@ -103,6 +118,18 @@ export type {
   InboxMessageEventEnvelope,
   CourierGetInboxMessagesQueryFilter,
   CourierTrackingEvent,
+  ProductEventEnvelope,
+  Conversation,
+  ConversationList,
+  ConversationMessage,
+  ConversationMessageContent,
+  ConversationMessageList,
+  ConversationParticipant,
+  ConversationPendingMessage,
+  ConversationsChange,
+  ConversationsPaging,
+  ConversationStatus,
+  ConversationViewer,
 };
 
 export {
@@ -121,6 +148,8 @@ export {
   InboxClient,
   ListClient,
   TrackingClient,
+  ConversationsClient,
+  CourierRequestError,
 };
 
 // Listeners
