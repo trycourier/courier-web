@@ -44,6 +44,7 @@ When you add/change a demo in one showcase (usually `react-latest`):
 2. **For each other showcase that ships its SDK**, create the equivalent page and add the same entry to its catalog. Apply the translation rules below.
 3. **Keep sign-in in the layout.** Demo pages don't call `signIn`; the shared layout signs in once from `.env`.
 4. **Build each touched showcase** (see Verify). Don't leave a showcase half-ported.
+5. **Update the index.** [`examples/README.md`](../../../examples/README.md) lists every page with a source link per framework. Add, rename, or remove the matching row so search engines and coding agents land on a file that exists.
 
 ## React → Vue translation (`courier-react` → `courier-vue`)
 

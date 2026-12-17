@@ -92,6 +92,14 @@ graph BT
 
 The `courier-js` API client and `courier-ui-core` web components form the foundation. The `courier-ui-*` packages build the framework-agnostic web component UI on top of them. Framework SDKs wrap those web components: the React SDKs share logic through `courier-react-components`, while `courier-vue` and `courier-angular` wrap the web components directly.
 
+## Examples
+
+[`examples/`](./examples/) has a runnable app for each SDK: [React](./examples/react-latest/), [Next.js](./examples/next-latest/), [React 17](./examples/react-17/), [Vue](./examples/vue/), [Angular](./examples/angular/), and [web components](./examples/web-js/). Each app has a page for every inbox, popup menu, toast, and preferences feature, built from this repo's SDK source. The [examples README](./examples/README.md) maps each feature to its source file in every framework.
+
+```sh
+yarn workspace react-latest dev
+```
+
 ## API Extractor
 
 Each package's public API is tracked in [**api**](./api/) via [API Extractor](https://api-extractor.com), and CI fails if the committed spec is out of date. If you change a public API, regenerate the spec in the same PR:

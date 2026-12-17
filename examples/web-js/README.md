@@ -4,6 +4,8 @@ Every Courier web component (inbox, popup menu, toast, and preferences) on plain
 
 Starting your own app? Install [`@trycourier/courier-ui-inbox`](../../@trycourier/courier-ui-inbox/), [`@trycourier/courier-ui-toast`](../../@trycourier/courier-ui-toast/), or [`@trycourier/courier-ui-preferences`](../../@trycourier/courier-ui-preferences/) from npm, and mint tokens on your server.
 
+Docs: [Web Components SDK reference](https://www.courier.com/docs/sdk-libraries/courier-web-components) · [Add an inbox](https://www.courier.com/docs/in-app/add-an-inbox?lang=Web%20Components) · [Add toasts](https://www.courier.com/docs/in-app/add-toasts?lang=Web%20Components) · [Add a preference center](https://www.courier.com/docs/in-app/add-a-preference-center?lang=Web%20Components) · [All examples](../README.md)
+
 ## Run it
 
 From the repo root, install dependencies:

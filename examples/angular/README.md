@@ -4,6 +4,8 @@ Every component in [`@trycourier/courier-angular`](../../@trycourier/courier-ang
 
 Starting your own app? Install `@trycourier/courier-angular` from npm, and mint tokens on your server.
 
+Docs: [Angular SDK reference](https://www.courier.com/docs/sdk-libraries/courier-angular-web) · [Add an inbox](https://www.courier.com/docs/in-app/add-an-inbox?lang=Angular) · [Add toasts](https://www.courier.com/docs/in-app/add-toasts?lang=Angular) · [Add a preference center](https://www.courier.com/docs/in-app/add-a-preference-center?lang=Angular) · [All examples](../README.md)
+
 ## Run it
 
 From the repo root, install dependencies and build the SDK packages:

@@ -4,6 +4,8 @@ Every component in [`@trycourier/courier-vue`](../../@trycourier/courier-vue/) (
 
 Starting your own app? Install `@trycourier/courier-vue` from npm, and mint tokens on your server.
 
+Docs: [Vue SDK reference](https://www.courier.com/docs/sdk-libraries/courier-vue-web) · [Add an inbox](https://www.courier.com/docs/in-app/add-an-inbox?lang=Vue) · [Add toasts](https://www.courier.com/docs/in-app/add-toasts?lang=Vue) · [Add a preference center](https://www.courier.com/docs/in-app/add-a-preference-center?lang=Vue) · [All examples](../README.md)
+
 ## Run it
 
 From the repo root, install dependencies and build the SDK packages:

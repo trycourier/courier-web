@@ -4,6 +4,8 @@ Every component in [`@trycourier/courier-react`](../../@trycourier/courier-react
 
 Starting your own app? Install `@trycourier/courier-react` from npm, and mint tokens in a route handler or server action.
 
+Docs: [React SDK reference](https://www.courier.com/docs/sdk-libraries/courier-react-web) · [Add an inbox](https://www.courier.com/docs/in-app/add-an-inbox) · [Add toasts](https://www.courier.com/docs/in-app/add-toasts) · [Add a preference center](https://www.courier.com/docs/in-app/add-a-preference-center) · [All examples](../README.md)
+
 ## Run it
 
 From the repo root, install dependencies and build the SDK packages:
