@@ -28,19 +28,26 @@ The examples build against this repo's SDK source, so you run them from a clone 
    yarn build-packages
    ```
 
-2. Copy the example's env file and add a user ID and a JWT for that user. Each example's README shows how to mint the JWT with your API key.
+2. Copy the env file for the example you picked. React and React 17 each have their own, Vue and Angular share the web components one, and Next.js reads `.env.local`:
 
    ```bash
+   # React (use react-17 for React 17)
    cp examples/react-latest/.env.example examples/react-latest/.env
+   # Vue, Angular, and web components
+   cp examples/web-js/.env.example examples/web-js/.env
+   # Next.js
+   cp examples/next-latest/.env.example examples/next-latest/.env.local
    ```
 
-3. Start the dev server:
+   Then set a user ID and a JWT for that user in it: `VITE_USER_ID` and `VITE_JWT`, or `NEXT_PUBLIC_USER_ID` and `NEXT_PUBLIC_JWT` for Next.js. [Get a JWT](react-latest/README.md#get-a-jwt) shows the token request.
+
+3. Start the dev server, swapping `react-latest` for the folder you picked:
 
    ```bash
    yarn workspace react-latest dev
    ```
 
-Swap `react-latest` for any folder in the table above. Vue and Angular read `examples/web-js/.env`, and Next.js reads `examples/next-latest/.env.local`. Without credentials every page still renders, with a notice at the top and no messages.
+   Open [localhost:5173](http://localhost:5173), or [localhost:3000](http://localhost:3000) for Next.js. Without credentials every page still renders, with a notice at the top and no messages.
 
 Starting a new app instead? The [React quickstart](https://github.com/trycourier/courier-react-quickstart) installs the SDK from npm and mints tokens on a server.
 

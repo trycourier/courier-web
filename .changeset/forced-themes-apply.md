@@ -2,4 +2,4 @@
 "@trycourier/courier-ui-core": patch
 ---
 
-Apply a light or dark theme set after `setMode` forces that mode, even when the system is in the other mode
+Fix `setLightTheme` and `setDarkTheme` not applying after `setMode` forces a mode that differs from the system's

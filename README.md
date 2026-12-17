@@ -31,15 +31,19 @@ export default function Notifications({ userId, jwt }: { userId: string; jwt: st
 }
 ```
 
-Your server mints the JWT with your Courier API key, so the key never reaches the browser. The [inbox guide](https://www.courier.com/docs/in-app/add-an-inbox) walks through the token route, toasts, and preferences for every framework, and the [React quickstart](https://github.com/trycourier/courier-react-quickstart) is a finished app to clone.
+Your server mints the JWT with your Courier API key, so the key never reaches the browser. [Authenticate users](https://www.courier.com/docs/in-app/authenticate-users) shows the token route, the [inbox guide](https://www.courier.com/docs/in-app/add-an-inbox) covers every framework, and the [React quickstart](https://github.com/trycourier/courier-react-quickstart) is a finished app to clone.
 
 ## Examples
 
-[`examples/`](./examples/) has a runnable app for each SDK: [React](./examples/react-latest/), [Next.js](./examples/next-latest/), [React 17](./examples/react-17/), [Vue](./examples/vue/), [Angular](./examples/angular/), and [web components](./examples/web-js/). Each app has 25 pages covering the main inbox, popup menu, toast, and preferences features, built from this repo's SDK source. The [examples README](./examples/README.md) maps each feature to its source file in every framework.
+[`examples/`](./examples/) has a runnable app for each SDK: [React](./examples/react-latest/), [Next.js](./examples/next-latest/), [React 17](./examples/react-17/), [Vue](./examples/vue/), [Angular](./examples/angular/), and [web components](./examples/web-js/). The React, React 17, Vue, Angular, and Next.js apps share the same 25 pages, and the web components app has 23. They cover the main inbox, popup menu, toast, and preferences features, built from this repo's SDK source. The [examples README](./examples/README.md) maps each feature to its source file in every framework. To run the React example from a fresh clone:
 
-```sh
+```bash
+yarn install
+yarn build-packages
 yarn workspace react-latest dev
 ```
+
+Then open [localhost:5173](http://localhost:5173). Pages render signed out until you add a user ID and JWT, as the [examples README](./examples/README.md#run-an-example) shows.
 
 ## Packages
 

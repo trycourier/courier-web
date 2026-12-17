@@ -56,7 +56,7 @@ export const catalog: ExampleSection[] = [
       { path: '/examples/inbox-list-item', title: 'Custom list item', description: 'Render each message with your own component.', file: 'app/pages/custom-list-items.component.ts', component: CustomListItemsComponent },
       { path: '/examples/inbox-actions', title: 'Message events', description: 'Handle message clicks, action clicks, and long presses.', file: 'app/pages/inbox-actions.component.ts', component: InboxActionsComponent },
       { path: '/examples/markdown', title: 'Markdown', description: 'Render message previews as Markdown in a custom list item.', file: 'app/pages/markdown-list-item.component.ts', component: MarkdownListItemComponent },
-      { path: '/examples/element-ref', title: 'Element ref', description: 'Call methods on the underlying inbox element through its host element.', file: 'app/pages/element-ref.component.ts', component: ElementRefComponent },
+      { path: '/examples/element-ref', title: 'Element ref', description: 'Call methods on the inbox element through ViewChild and ElementRef.', file: 'app/pages/element-ref.component.ts', component: ElementRefComponent },
     ],
   },
   {
@@ -90,7 +90,7 @@ export const catalog: ExampleSection[] = [
   {
     title: 'Hooks',
     examples: [
-      { path: '/examples/hooks', title: 'Hooks only', description: 'Build your own UI from the inbox and preferences hooks, without Courier components.', file: 'app/pages/hooks.component.ts', component: HooksComponent },
+      { path: '/examples/hooks', title: 'Hooks only', description: 'Build your own UI from CourierService, without Courier components.', file: 'app/pages/hooks.component.ts', component: HooksComponent },
     ],
   },
 ];

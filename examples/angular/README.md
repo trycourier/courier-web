@@ -27,7 +27,7 @@ Start the dev server and open [localhost:5173](http://localhost:5173):
 yarn workspace angular dev
 ```
 
-Edits to the app hot-reload, and so do edits to the web component packages under `@trycourier/`. This app uses the built `@trycourier/courier-angular`, so after you change that package, run `yarn build-packages` again. Without a user ID and JWT, every page still renders, with a notice at the top and no messages.
+Edits to the app hot-reload. After you change the web component packages under `@trycourier/`, restart the dev server. This app uses the built `@trycourier/courier-angular`, so after you change that package, run `yarn build-packages` again. Without a user ID and JWT, every page still renders, with a notice at the top and no messages.
 
 ## How the Angular SDK works
 
@@ -37,7 +37,13 @@ Edits to the app hot-reload, and so do edits to the web component packages under
 
 ## Get a JWT
 
-Mint a token with your Courier API key. The scope names the user and what the token can do:
+Copy an API key from your [Courier API keys page](https://app.courier.com/settings/api-keys) and export it:
+
+```bash
+export COURIER_API_KEY=YOUR_COURIER_API_KEY
+```
+
+Then mint a token for a test user. The scope names the user and what the token can do:
 
 ```bash
 curl -X POST https://api.courier.com/auth/issue-token \
@@ -49,7 +55,7 @@ curl -X POST https://api.courier.com/auth/issue-token \
   }'
 ```
 
-Put `example-user` in `VITE_USER_ID` and the returned `token` in `VITE_JWT`. In your own app, mint tokens on your server, never in the browser.
+Put `example-user` in `VITE_USER_ID` and the returned `token` in `VITE_JWT` in `examples/web-js/.env`, then restart the dev server. The "Not signed in" notice goes away. In your own app, mint tokens on your server, never in the browser.
 
 ## Send a test message
 
