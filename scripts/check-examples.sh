@@ -29,6 +29,11 @@ fi
 
 failed=0
 
+# Build without credentials, even when you have a local .env, so the output
+# matches CI and the smoke test sees every app signed out. A variable that is
+# already set, even to nothing, wins over the same one in a .env file.
+export VITE_USER_ID= VITE_JWT= NEXT_PUBLIC_USER_ID= NEXT_PUBLIC_JWT=
+
 run() {
   local label="$1"
   shift

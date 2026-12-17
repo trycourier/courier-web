@@ -7,7 +7,8 @@ import ToastCustom from './ToastCustom';
 
 export default function App() {
   return (
-    <BrowserRouter>
+    // Opt in to React Router v7 behavior now, which also silences its upgrade warnings.
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />

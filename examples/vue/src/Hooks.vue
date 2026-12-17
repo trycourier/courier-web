@@ -25,6 +25,12 @@ watch(
 );
 
 const messages = computed(() => inbox.value.feeds['all_messages']);
+
+// A topic the user hasn't changed reports UNKNOWN. Show its default instead, the
+// same way the preferences component does.
+const statusLabels: Record<string, string> = { OPTED_IN: 'on', OPTED_OUT: 'off', REQUIRED: 'required' };
+const statusLabel = (topic: CourierUserPreferencesTopic) =>
+  statusLabels[topic.status === 'UNKNOWN' ? topic.defaultStatus : topic.status] ?? 'not set';
 </script>
 
 <template>
@@ -59,7 +65,7 @@ const messages = computed(() => inbox.value.feeds['all_messages']);
       <p v-if="preferencesError" :style="{ color: '#dc2626' }">{{ preferencesError }}</p>
       <ul :style="{ margin: 0, paddingLeft: '18px' }">
         <li v-for="topic in topics" :key="topic.topicId">
-          {{ topic.topicName }}: {{ topic.status.toLowerCase().replace('_', ' ') }}
+          {{ topic.topicName }}: {{ statusLabel(topic) }}
         </li>
       </ul>
     </section>

@@ -8,6 +8,12 @@ import {
   type CourierUserPreferencesTopic,
 } from '@trycourier/courier-angular';
 
+// A topic the user hasn't changed reports UNKNOWN. Show its default instead, the
+// same way the preferences component does.
+const statusLabels: Record<string, string> = { OPTED_IN: 'on', OPTED_OUT: 'off', REQUIRED: 'required' };
+const statusLabel = (topic: CourierUserPreferencesTopic) =>
+  statusLabels[topic.status === 'UNKNOWN' ? topic.defaultStatus : topic.status] ?? 'not set';
+
 // Your own UI on top of Courier's data: no inbox or preferences component.
 @Component({
   selector: 'app-hooks',
@@ -44,7 +50,7 @@ import {
         }
         <ul style="margin: 0; padding-left: 18px">
           @for (topic of topics(); track topic.topicId) {
-            <li>{{ topic.topicName }}: {{ topic.status.toLowerCase().replace('_', ' ') }}</li>
+            <li>{{ topic.topicName }}: {{ statusLabel(topic) }}</li>
           }
         </ul>
       </section>
@@ -58,6 +64,7 @@ export class HooksComponent {
   readonly messages = computed((): CourierInboxState['feeds'][string] | undefined => this.inbox().feeds['all_messages']);
   readonly topics = signal<CourierUserPreferencesTopic[]>([]);
   readonly preferencesError = signal<string | undefined>(undefined);
+  readonly statusLabel = statusLabel;
 
   constructor() {
     // Wait for sign-in, then load once per signed-in user.

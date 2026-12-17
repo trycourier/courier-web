@@ -5,6 +5,12 @@ import {
   type CourierUserPreferencesTopic,
 } from '@trycourier/courier-react';
 
+// A topic the user hasn't changed reports UNKNOWN. Show its default instead, the
+// same way the preferences component does.
+const statusLabels: Record<string, string> = { OPTED_IN: 'on', OPTED_OUT: 'off', REQUIRED: 'required' };
+const statusLabel = (topic: CourierUserPreferencesTopic) =>
+  statusLabels[topic.status === 'UNKNOWN' ? topic.defaultStatus : topic.status] ?? 'not set';
+
 // Your own UI on top of Courier's data: no inbox or preferences component.
 export default function Hooks() {
   const { auth, inbox, preferences } = useCourier();
@@ -65,7 +71,7 @@ export default function Hooks() {
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           {topics.map(topic => (
             <li key={topic.topicId}>
-              {topic.topicName}: {topic.status.toLowerCase().replace('_', ' ')}
+              {topic.topicName}: {statusLabel(topic)}
             </li>
           ))}
         </ul>

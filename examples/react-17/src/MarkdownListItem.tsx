@@ -11,7 +11,7 @@ export default function MarkdownListItem() {
       renderListItem={(props: CourierInboxListItemFactoryProps | null | undefined) =>
         props && (
           <div style={{ padding: '14px 16px', borderBottom: '1px solid rgb(127 127 127 / 0.15)', fontSize: 14 }}>
-            <strong>{props.message.title}</strong>
+            <strong style={{ display: 'block' }}>{props.message.title}</strong>
             <Markdown options={options}>{props.message.preview ?? ''}</Markdown>
           </div>
         )
