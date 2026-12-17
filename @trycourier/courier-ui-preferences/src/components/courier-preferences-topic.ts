@@ -1,7 +1,8 @@
-import { CourierBaseElement, registerElement, injectGlobalStyle } from "@trycourier/courier-ui-core";
+import { CourierBaseElement, registerElement } from "@trycourier/courier-ui-core";
 import { CourierUserPreferencesChannel, CourierUserPreferencesStatus, CourierDigestScheduleOption } from "@trycourier/courier-js";
 import { CourierPreferencesTheme, DEFAULT_PREFERENCES_PRIMARY_COLOR } from "../types/courier-preferences-theme";
 import { CourierPreferencesThemeManager, CourierPreferencesThemeSubscription } from "../types/courier-preferences-theme-manager";
+import { THEME_SCOPE_ATTRIBUTE, acquireScopedStyle, getThemeScope, releaseScopedStyle, scopedTag } from "../utils/theme-scope";
 import { PreferencesTopic } from "../types/preferences";
 import { CourierPreferenceToggle } from "./courier-preference-toggle";
 import { CourierDigestSchedule } from "./courier-digest-schedule";
@@ -10,20 +11,21 @@ import { isInstantSchedule } from "../utils/format-digest";
 
 const STYLE_ID = 'courier-preferences-topic';
 
-function getStyles(theme: CourierPreferencesTheme): string {
+function getStyles(theme: CourierPreferencesTheme, scope: string): string {
+  const host = scopedTag(CourierPreferencesTopic.id, scope);
   const t = theme.topic;
   return `
-    courier-preferences-topic .courier-pref-topic {
+    ${host} .courier-pref-topic {
       background: ${t?.backgroundColor || '#FFFFFF'};
       border: ${t?.border || 'none'};
       border-radius: ${t?.borderRadius || '12px'};
       padding: 20px 0;
       overflow: hidden;
     }
-    courier-preferences-topic .courier-pref-topic--has-routing {
+    ${host} .courier-pref-topic--has-routing {
       padding-bottom: 0;
     }
-    courier-preferences-topic .courier-pref-topic-header {
+    ${host} .courier-pref-topic-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -31,11 +33,11 @@ function getStyles(theme: CourierPreferencesTheme): string {
       padding: 0 24px;
       min-width: 0;
     }
-    courier-preferences-topic .courier-pref-topic-info {
+    ${host} .courier-pref-topic-info {
       flex: 1;
       min-width: 0;
     }
-    courier-preferences-topic .courier-pref-topic-name {
+    ${host} .courier-pref-topic-name {
       font-size: ${t?.title?.size || '16px'};
       font-weight: ${t?.title?.weight || '400'};
       color: ${t?.title?.color || '#171717'};
@@ -46,7 +48,7 @@ function getStyles(theme: CourierPreferencesTheme): string {
       margin: 0;
       display: block;
     }
-    courier-preferences-topic .courier-pref-topic-description {
+    ${host} .courier-pref-topic-description {
       font-size: ${t?.description?.size || '14px'};
       font-weight: ${t?.description?.weight || '400'};
       color: ${t?.description?.color || '#737373'};
@@ -56,13 +58,13 @@ function getStyles(theme: CourierPreferencesTheme): string {
       margin: 4px 0 0;
       padding: 0;
     }
-    courier-preferences-topic .courier-pref-topic-controls {
+    ${host} .courier-pref-topic-controls {
       display: flex;
       align-items: center;
       gap: 12px;
       flex-shrink: 0;
     }
-    courier-preferences-topic .courier-pref-topic-status {
+    ${host} .courier-pref-topic-status {
       font-size: ${t?.statusLabel?.size || '14px'};
       font-weight: ${t?.statusLabel?.weight || '300'};
       color: ${t?.statusLabel?.color || '#737373'};
@@ -83,6 +85,7 @@ export class CourierPreferencesTopic extends CourierBaseElement {
   private _themeManager?: CourierPreferencesThemeManager;
   private _themeSubscription?: CourierPreferencesThemeSubscription;
   private _styleEl?: HTMLStyleElement;
+  private _themeScope?: string;
   private _primaryColor = DEFAULT_PREFERENCES_PRIMARY_COLOR;
   private _hasCustomRouting = false;
   private _routingOptions: CourierUserPreferencesChannel[] = [];
@@ -160,7 +163,7 @@ export class CourierPreferencesTopic extends CourierBaseElement {
     this._built = false;
     this._themeSubscription?.unsubscribe();
     this._themeSubscription = undefined;
-    this._styleEl = undefined;
+    this._releaseStyle();
     this._cardEl = undefined;
     this._headerEl = undefined;
     this._infoEl = undefined;
@@ -174,14 +177,24 @@ export class CourierPreferencesTopic extends CourierBaseElement {
   private _setupThemeSubscription() {
     if (!this._themeManager) return;
     this._themeSubscription?.unsubscribe();
-    this._styleEl = injectGlobalStyle(STYLE_ID, getStyles(this._themeManager.getTheme()));
+    this._releaseStyle();
+    this._themeScope = getThemeScope(this._themeManager);
+    this.setAttribute(THEME_SCOPE_ATTRIBUTE, this._themeScope);
+    this._styleEl = acquireScopedStyle(STYLE_ID, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
     this._themeSubscription = this._themeManager.subscribe(() => this._refreshTheme());
     this._refreshTheme();
   }
 
+  private _releaseStyle() {
+    if (this._styleEl && this._themeScope) {
+      releaseScopedStyle(STYLE_ID, this._themeScope);
+    }
+    this._styleEl = undefined;
+  }
+
   private _refreshTheme() {
-    if (!this._themeManager || !this._styleEl) return;
-    this._styleEl.textContent = getStyles(this._themeManager.getTheme());
+    if (!this._themeManager || !this._styleEl || !this._themeScope) return;
+    this._styleEl.textContent = getStyles(this._themeManager.getTheme(), this._themeScope);
   }
 
   private _render() {
