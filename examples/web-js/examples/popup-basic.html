@@ -4,45 +4,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Popup menu: Default · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-
-  <div style="padding: 24px;">
+  <main class="demo">
     <courier-inbox-popup-menu id="inbox"></courier-inbox-popup-menu>
-  </div>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
+    import '@trycourier/courier-ui-inbox';
 
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
-
-    // Reference the courier-inbox element
     const inbox = document.getElementById('inbox');
 
-    // Handle message clicks
+    // Open the browser console to see each event.
     inbox.onMessageClick(({ message, index }) => {
-      alert("Message clicked at index " + index + ":\n" + JSON.stringify(message, null, 2));
+      console.log('Clicked message', index, message);
     });
 
-    // Handle message action clicks (These are buttons on individial messages)
+    // Buttons on a message.
     inbox.onMessageActionClick(({ message, action, index }) => {
-      alert(
-        "Message action clicked at index " + index + ":\n" +
-        "Action: " + JSON.stringify(action, null, 2) + "\n" +
-        "Message: " + JSON.stringify(message, null, 2)
-      );
+      console.log('Clicked action', action.content, 'on message', index, message);
     });
 
-    // Handle message long presses (Useful for mobile web)
+    // Long press, for touch screens.
     inbox.onMessageLongPress(({ message, index }) => {
-      alert("Message long pressed at index " + index + ":\n" + JSON.stringify(message, null, 2));
+      console.log('Long-pressed message', index, message);
     });
   </script>
 

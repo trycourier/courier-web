@@ -4,40 +4,58 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Inbox: Theme in attributes · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-  <style>
-    @font-face {
-      font-family: 'Poppins';
-      src: url('../Poppins-Regular.ttf') format('truetype');
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-  </style>
-
-  <courier-inbox light-theme='{
-      "inbox": {
-        "header": {
-          "feeds": {
-            "button": {
-              "font": {
-                "family": "Poppins"
-              },
-              "unreadCountIndicator": {
-                "backgroundColor": "#8B5CF6",
+  <main class="demo">
+    <courier-inbox light-theme='{
+        "inbox": {
+          "header": {
+            "feeds": {
+              "button": {
                 "font": {
                   "family": "Poppins"
+                },
+                "unreadCountIndicator": {
+                  "backgroundColor": "#8B5CF6",
+                  "font": {
+                    "family": "Poppins"
+                  }
                 }
-              }
-            },
-            "menu": {
-              "list": {
-                "font": {
-                  "family": "Poppins"
+              },
+              "menu": {
+                "list": {
+                  "font": {
+                    "family": "Poppins"
+                  }
+                }
+              },
+              "tabs": {
+                "default": {
+                  "font": {
+                    "family": "Poppins"
+                  },
+                  "unreadIndicator": {
+                    "font": {
+                      "family": "Poppins"
+                    }
+                  }
+                },
+                "selected": {
+                  "indicatorColor": "#8B5CF6",
+                  "font": {
+                    "color": "#8B5CF6",
+                    "family": "Poppins"
+                  },
+                  "unreadIndicator": {
+                    "backgroundColor": "#8B5CF6",
+                    "font": {
+                      "family": "Poppins"
+                    }
+                  }
                 }
               }
             },
@@ -67,95 +85,95 @@
               }
             }
           },
-          "tabs": {
-            "default": {
-              "font": {
+          "list": {
+            "item": {
+              "unreadIndicatorColor": "#8B5CF6",
+              "title": {
                 "family": "Poppins"
               },
-              "unreadIndicator": {
-                "font": {
-                  "family": "Poppins"
-                }
-              }
-            },
-            "selected": {
-              "indicatorColor": "#8B5CF6",
-              "font": {
-                "color": "#8B5CF6",
+              "subtitle": {
                 "family": "Poppins"
               },
-              "unreadIndicator": {
-                "backgroundColor": "#8B5CF6",
+              "time": {
+                "family": "Poppins"
+              },
+              "actions": {
                 "font": {
                   "family": "Poppins"
                 }
               }
             }
-          }
-        },
-        "list": {
-          "item": {
-            "unreadIndicatorColor": "#8B5CF6",
+          },
+          "empty": {
             "title": {
-              "family": "Poppins"
-            },
-            "subtitle": {
-              "family": "Poppins"
-            },
-            "time": {
-              "family": "Poppins"
-            },
-            "actions": {
               "font": {
                 "family": "Poppins"
               }
-            }
-          }
-        },
-        "empty": {
-          "title": {
-            "font": {
-              "family": "Poppins"
-            }
-          },
-          "button": {
-            "font": {
-              "family": "Poppins"
-            }
-          }
-        },
-        "error": {
-          "title": {
-            "font": {
-              "family": "Poppins"
-            }
-          },
-          "button": {
-            "font": {
-              "family": "Poppins"
-            }
-          }
-        }
-      }
-    }' dark-theme='{
-      "inbox": {
-        "header": {
-          "feeds": {
+            },
             "button": {
               "font": {
                 "family": "Poppins"
-              },
-              "unreadCountIndicator": {
-                "backgroundColor": "#8B5CF6",
-                "font": {
-                  "family": "Poppins"
-                }
+              }
+            }
+          },
+          "error": {
+            "title": {
+              "font": {
+                "family": "Poppins"
               }
             },
-            "menu": {
-              "list": {
+            "button": {
+              "font": {
+                "family": "Poppins"
+              }
+            }
+          }
+        }
+      }' dark-theme='{
+        "inbox": {
+          "header": {
+            "feeds": {
+              "button": {
                 "font": {
                   "family": "Poppins"
+                },
+                "unreadCountIndicator": {
+                  "backgroundColor": "#8B5CF6",
+                  "font": {
+                    "family": "Poppins"
+                  }
+                }
+              },
+              "menu": {
+                "list": {
+                  "font": {
+                    "family": "Poppins"
+                  }
+                }
+              },
+              "tabs": {
+                "default": {
+                  "font": {
+                    "family": "Poppins"
+                  },
+                  "unreadIndicator": {
+                    "font": {
+                      "family": "Poppins"
+                    }
+                  }
+                },
+                "selected": {
+                  "indicatorColor": "#8B5CF6",
+                  "font": {
+                    "color": "#8B5CF6",
+                    "family": "Poppins"
+                  },
+                  "unreadIndicator": {
+                    "backgroundColor": "#8B5CF6",
+                    "font": {
+                      "family": "Poppins"
+                    }
+                  }
                 }
               }
             },
@@ -185,87 +203,57 @@
               }
             }
           },
-          "tabs": {
-            "default": {
-              "font": {
+          "list": {
+            "item": {
+              "unreadIndicatorColor": "#8B5CF6",
+              "title": {
                 "family": "Poppins"
               },
-              "unreadIndicator": {
-                "font": {
-                  "family": "Poppins"
-                }
-              }
-            },
-            "selected": {
-              "indicatorColor": "#8B5CF6",
-              "font": {
-                "color": "#8B5CF6",
+              "subtitle": {
                 "family": "Poppins"
               },
-              "unreadIndicator": {
-                "backgroundColor": "#8B5CF6",
+              "time": {
+                "family": "Poppins"
+              },
+              "actions": {
                 "font": {
                   "family": "Poppins"
                 }
               }
             }
-          }
-        },
-        "list": {
-          "item": {
-            "unreadIndicatorColor": "#8B5CF6",
+          },
+          "empty": {
             "title": {
-              "family": "Poppins"
+              "font": {
+                "family": "Poppins"
+              }
             },
-            "subtitle": {
-              "family": "Poppins"
-            },
-            "time": {
-              "family": "Poppins"
-            },
-            "actions": {
+            "button": {
               "font": {
                 "family": "Poppins"
               }
             }
-          }
-        },
-        "empty": {
-          "title": {
-            "font": {
-              "family": "Poppins"
-            }
           },
-          "button": {
-            "font": {
-              "family": "Poppins"
-            }
-          }
-        },
-        "error": {
-          "title": {
-            "font": {
-              "family": "Poppins"
-            }
-          },
-          "button": {
-            "font": {
-              "family": "Poppins"
+          "error": {
+            "title": {
+              "font": {
+                "family": "Poppins"
+              }
+            },
+            "button": {
+              "font": {
+                "family": "Poppins"
+              }
             }
           }
         }
-      }
-    }'>
-  </courier-inbox>
+      }'>
+    </courier-inbox>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
-
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
+    // Importing the package registers <courier-inbox> and <courier-inbox-popup-menu>.
+    import '@trycourier/courier-ui-inbox';
   </script>
 
 </body>

@@ -4,37 +4,58 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Popup menu: Custom button · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-
-  <div style="padding: 24px;">
+  <main class="demo">
     <courier-inbox-popup-menu id="inbox"></courier-inbox-popup-menu>
-  </div>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
+    import '@trycourier/courier-ui-inbox';
 
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
+    // The popup opens when your button is clicked, so it needs no click handler.
+    document.getElementById('inbox').setMenuButton((props) => {
+      const unreadCount = props?.totalUnreadCount ?? 0;
 
-    // Reference the courier-inbox element
-    const inbox = document.getElementById('inbox');
-
-    // Set a custom menu button
-    inbox.setMenuButton(({ totalUnreadCount, feeds }) => {
       const button = document.createElement('button');
-      button.textContent = `Open the Inbox Popup. Total unread count: ${totalUnreadCount}`;
+      button.type = 'button';
+      button.textContent = 'Notifications';
+      Object.assign(button.style, {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '8px 14px',
+        border: '1px solid rgb(127 127 127 / 0.35)',
+        borderRadius: '999px',
+        background: 'transparent',
+        color: 'inherit',
+        font: 'inherit',
+        fontSize: '14px',
+        cursor: 'pointer',
+      });
+
+      if (unreadCount > 0) {
+        const badge = document.createElement('span');
+        badge.textContent = String(unreadCount);
+        Object.assign(badge.style, {
+          minWidth: '20px',
+          padding: '1px 6px',
+          borderRadius: '999px',
+          background: '#4f46e5',
+          color: '#fff',
+          fontSize: '12px',
+          fontWeight: '600',
+        });
+        button.append(badge);
+      }
+
       return button;
     });
-
   </script>
-
 </body>
 
 </html>

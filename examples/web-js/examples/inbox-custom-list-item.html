@@ -4,40 +4,78 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Inbox: Custom list item · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-
-  <courier-inbox id="inbox"></courier-inbox>
+  <main class="demo">
+    <courier-inbox id="inbox"></courier-inbox>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
+    import { CourierInboxDatastore } from '@trycourier/courier-ui-inbox';
 
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
-
-    // Reference the courier-inbox element
     const inbox = document.getElementById('inbox');
 
-    // Set a custom list item
-    inbox.setListItem(({ message, index }) => {
-      const pre = document.createElement('pre');
-      pre.style.padding = '24px';
-      pre.style.borderBottom = '1px solid #e0e0e0';
-      pre.style.margin = '0';
-      pre.textContent = JSON.stringify(({ message, index }), null, 2);
-      return pre;
+    // Your row replaces the built-in one, so wire up its behavior yourself:
+    // here a click marks the message read.
+    inbox.setListItem((props) => {
+      const { message } = props;
+      const unread = !message.read;
+
+      const row = document.createElement('button');
+      row.type = 'button';
+      Object.assign(row.style, {
+        display: 'flex',
+        gap: '12px',
+        width: '100%',
+        padding: '14px 16px',
+        border: '0',
+        borderBottom: '1px solid rgb(127 127 127 / 0.15)',
+        background: unread ? 'rgb(99 102 241 / 0.08)' : 'transparent',
+        color: 'inherit',
+        font: 'inherit',
+        textAlign: 'left',
+        cursor: 'pointer',
+      });
+      row.addEventListener('click', () => CourierInboxDatastore.shared.readMessage({ message }));
+
+      const dot = document.createElement('span');
+      if (unread) dot.setAttribute('aria-label', 'Unread');
+      Object.assign(dot.style, {
+        flex: 'none',
+        width: '8px',
+        height: '8px',
+        marginTop: '6px',
+        borderRadius: '50%',
+        background: unread ? '#4f46e5' : 'transparent',
+      });
+
+      const text = document.createElement('span');
+      Object.assign(text.style, { flex: '1', minWidth: '0' });
+      const title = document.createElement('strong');
+      title.textContent = message.title ?? '';
+      Object.assign(title.style, { display: 'block', fontSize: '14px', fontWeight: unread ? '600' : '500' });
+      const preview = document.createElement('span');
+      preview.textContent = message.preview ?? message.body ?? '';
+      Object.assign(preview.style, { display: 'block', marginTop: '2px', opacity: '0.7', fontSize: '13px' });
+      text.append(title, preview);
+
+      row.append(dot, text);
+
+      if (message.created) {
+        const time = document.createElement('time');
+        time.dateTime = message.created;
+        time.textContent = new Date(message.created).toLocaleDateString();
+        Object.assign(time.style, { flex: 'none', color: '#a1a1aa', fontSize: '12px' });
+        row.append(time);
+      }
+
+      return row;
     });
-
   </script>
-
 </body>
 
 </html>
-
-

@@ -1,47 +1,76 @@
-# Courier Web Examples
+# Courier web components example
 
-A set of examples using [Courier's Web Components](../../@trycourier/courier-ui-inbox/).
+Every Courier web component (inbox, popup menu, toast, and preferences) on plain HTML pages, with no framework. Each page shows one feature and links to its source. The pages load this repo's SDK source through Vite.
 
-## Development
+Starting your own app? Install [`@trycourier/courier-ui-inbox`](../../@trycourier/courier-ui-inbox/), [`@trycourier/courier-ui-toast`](../../@trycourier/courier-ui-toast/), or [`@trycourier/courier-ui-preferences`](../../@trycourier/courier-ui-preferences/) from npm, and mint tokens on your server.
 
-From the `courier-web` project root:
+## Run it
 
-1. Install dependencies
+From the repo root, install dependencies:
 
-    ```sh
-    yarn install
-    ```
+```bash
+yarn install
+```
 
-2. Create an `.env` file in this directory (`web-js`) with the following variables.
-   See [`@trycourier/courier-ui-inbox`](../../@trycourier/courier-ui-inbox/) for more information on authenticating with the Courier SDKs.
+Copy the env file, then add a user ID and a JWT for that user ([get a JWT](#get-a-jwt)). The Vue and Angular examples read this file too:
 
-    ```sh
-    VITE_USER_ID={YOUR_USER_ID}
-    VITE_JWT={YOUR_JWT}
-    ```
+```bash
+cp examples/web-js/.env.example examples/web-js/.env
+```
 
-3. Run the example app
+Start the dev server and open [localhost:5173](http://localhost:5173):
 
-    ```sh
-    yarn workspace web-js run dev
-    ```
+```bash
+yarn workspace web-js dev
+```
 
-4. Open [http://localhost:5173](http://localhost:5173) in your browser.
+Edits to the pages reload the browser. After you change SDK source under `@trycourier/`, restart the dev server. Without a user ID and JWT, every page still renders, with a notice at the top and no messages.
 
-Changes made to `@trycourier` modules are _not_ hot-reloaded since Vite isn't integrated with the Web Component dependencies yet.
+## How it works
 
-Restart the server to pick up changes.
+- Importing a package registers its elements: `<courier-inbox>`, `<courier-inbox-popup-menu>`, `<courier-toast>`, and `<courier-preferences>`.
+- Every page loads [`src/page.js`](src/page.js) first. It signs in once with `Courier.shared.signIn` ([`src/courier.js`](src/courier.js)) and adds the page header from [`src/catalog.js`](src/catalog.js). In your app, sign in after your own login.
+- Set simple options as attributes (`height`, `mode`, `light-theme`). Set everything else by calling methods on the element: `setFeeds`, `setHeader`, `setListItem`, `setLightTheme`, `onMessageClick`, and so on.
 
-## EU Endpoints
+## Get a JWT
 
-To point the example at Courier's EU endpoints, use the preset helper when authenticating:
+Mint a token with your Courier API key. The scope names the user and what the token can do:
 
-```ts
-import { Courier, getCourierApiUrlsForRegion } from "@trycourier/courier-ui-inbox";
+```bash
+curl -X POST https://api.courier.com/auth/issue-token \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "scope": "user_id:example-user inbox:read:messages inbox:write:events read:preferences write:preferences",
+    "expires_in": "1 day"
+  }'
+```
 
-Courier.shared.signIn({
-  userId: import.meta.env.VITE_USER_ID,
-  jwt: import.meta.env.VITE_JWT,
-  apiUrls: getCourierApiUrlsForRegion("eu"),
-});
+Put `example-user` in `VITE_USER_ID` and the returned `token` in `VITE_JWT`. In your own app, mint tokens on your server, never in the browser.
+
+## Send a test message
+
+Send the user a message on the inbox channel, and it shows up on every inbox page:
+
+```bash
+curl -X POST https://api.courier.com/send \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": {
+      "to": { "user_id": "example-user" },
+      "content": { "title": "Welcome to Courier", "body": "Your inbox is working." },
+      "routing": { "method": "single", "channels": ["inbox"] }
+    }
+  }'
+```
+
+## EU workspaces
+
+Set `VITE_COURIER_REGION=eu` in `examples/web-js/.env`, and mint the token from `https://api.eu.courier.com/auth/issue-token`. A US token won't work against EU hosts.
+
+## Checks
+
+```bash
+yarn workspace web-js build
 ```

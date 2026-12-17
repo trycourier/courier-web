@@ -4,97 +4,48 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Toast: Auto-dismiss · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-  <style>
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: white;
-      min-height: 100vh;
-      padding: 40px;
-      box-sizing: border-box;
-    }
-
-    h1 {
-      margin: 0 0 6px;
-      font-size: 22px;
-    }
-
-    .description {
-      margin: 0 0 20px;
-      font-size: 13px;
-      color: #555555;
-      max-width: 560px;
-    }
-
-    .buttons {
-      display: flex;
-      gap: 8px;
-    }
-  </style>
-
-  <h1>Toast — Auto-dismiss timer</h1>
-  <p class="description">
-    Each toast dismisses itself after 6 seconds, counted down by the timer bar across the top
-    of the toast. Only the toast on top of the stack counts down — the ones behind it freeze
-    until they surface, so a burst of toasts drains one at a time instead of expiring together.
-    Hover the stack to freeze every countdown; they resume from where they left off once the
-    cursor leaves.
-  </p>
-
-  <div class="buttons">
-    <button id="show-toast-button">Show timed toast</button>
-    <button id="show-toast-stack-button">Show 3 timed toasts</button>
-  </div>
-
-  <!-- Auto-dismiss and its timeout can also be set in JS:
-       toast.enableAutoDismiss() / toast.setAutoDismissTimeoutMs(6000) -->
-  <courier-toast id="my-toast" auto-dismiss auto-dismiss-timeout-ms="6000"></courier-toast>
+  <main class="demo">
+    <div style="display: flex; gap: 8px">
+      <button type="button" id="show-toast">Show a toast</button>
+      <button type="button" id="show-three">Show three</button>
+    </div>
+    <p style="opacity: 0.7; font-size: 14px">
+      Only the top toast counts down, so a stack closes one at a time. Hover to pause.
+    </p>
+    <courier-toast id="toast" auto-dismiss auto-dismiss-timeout-ms="6000"></courier-toast>
+  </main>
 
   <script type="module">
-    import { Courier, CourierToastDatastore } from '@trycourier/courier-ui-toast';
+    import { CourierToastDatastore } from '@trycourier/courier-ui-toast';
 
-    // Authenticate the user with Courier
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
+    const STACK_STAGGER_MS = 400;
 
-    // Toasts are matched to messages by id, so each one needs a distinct id.
-    let count = 0;
+    // Toasts are tracked by messageId, so each one needs its own.
+    let nextId = 1;
 
     const showToast = () => {
-      count++;
       CourierToastDatastore.shared.addMessage({
-        messageId: `auto-dismiss-${count}`,
-        title: `📸 New photos from Fred L. (${count})`,
-        body: "Fred shared 4 photos.",
-        actions: [
-          {
-            content: "See more"
-          },
-          {
-            content: "Mark read"
-          }
-        ]
+        messageId: `auto-dismiss-${nextId++}`,
+        title: 'New photos from Fred L.',
+        body: 'Fred shared 4 photos with you.',
       });
     };
 
-    // Space the burst out so the stack visibly builds instead of landing all at once.
-    const STACK_STAGGER_MS = 400;
+    document.getElementById('show-toast').addEventListener('click', showToast);
 
-    document.getElementById("show-toast-button").addEventListener("click", showToast);
-    document.getElementById("show-toast-stack-button").addEventListener("click", () => {
+    // Spaced out so you can watch the stack build.
+    document.getElementById('show-three').addEventListener('click', () => {
       showToast();
       setTimeout(showToast, STACK_STAGGER_MS);
       setTimeout(showToast, STACK_STAGGER_MS * 2);
     });
   </script>
-
 </body>
 
 </html>
