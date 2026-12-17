@@ -44,8 +44,11 @@
   "author": "Courier",
   "license": "MIT",
   "repository": {
-    "url": "https://github.com/trycourier/courier-web"
+    "type": "git",
+    "url": "git+https://github.com/trycourier/courier-web.git",
+    "directory": "@trycourier/courier-react-17"
   },
+  "bugs": "https://github.com/trycourier/courier-web/issues",
   "homepage": "https://www.courier.com/docs/sdk-libraries/courier-react-web",
   "dependencies": {
     "@trycourier/courier-js": "3.7.3",
