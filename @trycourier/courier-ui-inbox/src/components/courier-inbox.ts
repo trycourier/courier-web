@@ -319,7 +319,7 @@ export class CourierInbox extends CourierBaseElement {
     CourierInboxDatastore.shared.addDataStoreListener(this._datastoreListener);
 
     // Refresh the inbox
-    this.refresh();
+    this.refreshInBackground();
   }
 
   private attachElements() {
@@ -359,7 +359,7 @@ export class CourierInbox extends CourierBaseElement {
       canClickListItems: false,
       canLongPressListItems: false,
       onRefresh: () => {
-        this.refresh();
+        this.refreshInBackground();
       },
       onPaginationTrigger: async (datasetId: string) => {
         try {
@@ -658,7 +658,7 @@ export class CourierInbox extends CourierBaseElement {
     if (this._isPreview) {
       this.renderPreview();
     } else {
-      this.refresh();
+      this.refreshInBackground();
     }
   }
 
@@ -752,6 +752,18 @@ export class CourierInbox extends CourierBaseElement {
       canUseCache: false
     });
 
+  }
+
+  /**
+   * Refreshes without the caller awaiting it. A failed load (e.g. network) is logged and
+   * shown as the list's error state, rather than rejecting unhandled and leaving the
+   * loading skeleton up.
+   */
+  private refreshInBackground() {
+    this.refresh().catch((err) => {
+      Courier.shared.client?.options.logger?.error?.('Inbox failed to refresh', err);
+      this._list?.setError(err instanceof Error ? err : new Error(String(err)));
+    });
   }
 
   /**
