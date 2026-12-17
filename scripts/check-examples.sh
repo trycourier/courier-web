@@ -23,6 +23,8 @@ if [ "$#" -gt 0 ]; then
 else
   apps=()
   for dir in examples/*/; do
+    # A removed example can leave ignored files behind (node_modules, build output).
+    [ -f "$dir/package.json" ] || continue
     apps+=("$(basename "$dir")")
   done
 fi

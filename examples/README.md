@@ -1,6 +1,6 @@
 # Courier web SDK examples
 
-Runnable example apps for Courier's in-app notification SDKs: a notification inbox, a popup menu with a bell button, toast notifications, and a preference center. There's one app per framework (React, React 17, Vue, Angular, Next.js, and plain web components), and each one shows every feature on its own page, so you can compare the same feature across frameworks.
+Runnable example apps for Courier's in-app notification SDKs: a notification inbox, a popup menu with a bell button, toast notifications, and a preference center. There's one app per framework (React, React 17, Vue, Angular, Next.js, and plain web components), and each one gives every main feature its own page, so you can compare the same feature across frameworks.
 
 Every page links to its source file, and every app signs in with a user ID and a JWT you mint with your Courier API key.
 

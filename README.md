@@ -8,7 +8,7 @@ Drop-in notification inbox, toasts, and preference center for React, Vue, Angula
 |---|---|---|---|
 | React 18+ and Next.js | [`@trycourier/courier-react`](./@trycourier/courier-react) | `npm install @trycourier/courier-react` | [React SDK](https://www.courier.com/docs/sdk-libraries/courier-react-web) |
 | React 17 | [`@trycourier/courier-react-17`](./@trycourier/courier-react-17) | `npm install @trycourier/courier-react-17` | [React SDK](https://www.courier.com/docs/sdk-libraries/courier-react-web) |
-| Vue 3 | [`@trycourier/courier-vue`](./@trycourier/courier-vue) | `npm install @trycourier/courier-vue` | [Vue SDK](https://www.courier.com/docs/sdk-libraries/courier-vue-web) |
+| Vue 3.3+ | [`@trycourier/courier-vue`](./@trycourier/courier-vue) | `npm install @trycourier/courier-vue` | [Vue SDK](https://www.courier.com/docs/sdk-libraries/courier-vue-web) |
 | Angular 17+ | [`@trycourier/courier-angular`](./@trycourier/courier-angular) | `npm install @trycourier/courier-angular` | [Angular SDK](https://www.courier.com/docs/sdk-libraries/courier-angular-web) |
 | Any framework, or none | [`@trycourier/courier-ui-inbox`](./@trycourier/courier-ui-inbox), [`courier-ui-toast`](./@trycourier/courier-ui-toast), and [`courier-ui-preferences`](./@trycourier/courier-ui-preferences) | `npm install @trycourier/courier-ui-inbox` | [Web Components](https://www.courier.com/docs/sdk-libraries/courier-web-components) |
 
@@ -35,7 +35,7 @@ Your server mints the JWT with your Courier API key, so the key never reaches th
 
 ## Examples
 
-[`examples/`](./examples/) has a runnable app for each SDK: [React](./examples/react-latest/), [Next.js](./examples/next-latest/), [React 17](./examples/react-17/), [Vue](./examples/vue/), [Angular](./examples/angular/), and [web components](./examples/web-js/). Each app has a page for every inbox, popup menu, toast, and preferences feature, built from this repo's SDK source. The [examples README](./examples/README.md) maps each feature to its source file in every framework.
+[`examples/`](./examples/) has a runnable app for each SDK: [React](./examples/react-latest/), [Next.js](./examples/next-latest/), [React 17](./examples/react-17/), [Vue](./examples/vue/), [Angular](./examples/angular/), and [web components](./examples/web-js/). Each app has 25 pages covering the main inbox, popup menu, toast, and preferences features, built from this repo's SDK source. The [examples README](./examples/README.md) maps each feature to its source file in every framework.
 
 ```sh
 yarn workspace react-latest dev
@@ -53,7 +53,7 @@ yarn workspace react-latest dev
 | [`courier-react-components`](./@trycourier/courier-react-components/) | Shared package of React components for `courier-react` and `courier-react-17` |
 | [`courier-react`](./@trycourier/courier-react) | React 18+ components for Courier Inbox |
 | [`courier-react-17`](./@trycourier/courier-react-17/) | React 17 components for Courier Inbox |
-| [`courier-vue`](./@trycourier/courier-vue) | Vue 3 components for Courier Inbox |
+| [`courier-vue`](./@trycourier/courier-vue) | Vue 3.3+ components for Courier Inbox |
 | [`courier-angular`](./@trycourier/courier-angular) | Angular 17+ components for Courier Inbox |
 
 ### Architecture

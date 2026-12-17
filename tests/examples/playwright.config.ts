@@ -25,7 +25,11 @@ export type ExampleApp = {
 };
 
 export const apps: ExampleApp[] = [
-  vite('react-latest', 4301),
+  // The photo-shoot stages are screenshot sets for the docs, not in the catalog.
+  vite('react-latest', 4301, [
+    'inbox', 'popup', 'split', 'delivered', 'theme', 'custom-render',
+    'toast', 'toast-theme', 'preferences', 'preferences-theme',
+  ].map(stage => `/examples/photo-shoot/${stage}`)),
   vite('react-17', 4302),
   vite('vue', 4303),
   vite('angular', 4304),
@@ -49,14 +53,14 @@ export const apps: ExampleApp[] = [
   },
 ];
 
-function vite(name: string, port: number): ExampleApp {
+function vite(name: string, port: number, routes: string[] = []): ExampleApp {
   return {
     name,
     port,
     output: `examples/${name}/dist/index.html`,
     command: `yarn workspace ${name} run preview --host 127.0.0.1 --port ${port} --strictPort`,
     catalog: '/examples',
-    extraRoutes: ['/', '/examples/toast'],
+    extraRoutes: ['/', '/examples/toast', ...routes],
   };
 }
 

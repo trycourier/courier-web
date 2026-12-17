@@ -26,6 +26,9 @@ test('every catalog page renders signed out', async ({ page }, info) => {
   expect(linked.length, 'catalog links').toBeGreaterThan(0);
   expect.soft(problems.drain(), app.catalog).toEqual([]);
 
+  // One test walks every route, so give each route its own time budget.
+  test.setTimeout(30_000 + routes.length * 3_000);
+
   for (const route of routes) {
     await test.step(route, async () => {
       const response = await page.goto(route);
