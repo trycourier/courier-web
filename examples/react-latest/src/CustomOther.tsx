@@ -13,13 +13,13 @@ export default function CustomOther() {
       renderLoadingState={() => <div style={stateStyle}>Loading your messages…</div>}
       renderEmptyState={() => (
         <div style={stateStyle}>
-          <strong style={{ display: 'block', color: 'inherit' }}>You're all caught up</strong>
+          <strong style={{ display: 'block', color: 'inherit' }}>You’re all caught up</strong>
           New messages will show up here.
         </div>
       )}
       renderErrorState={props => (
         <div style={stateStyle}>
-          <strong style={{ display: 'block', color: '#dc2626' }}>Couldn't load messages</strong>
+          <strong style={{ display: 'block', color: '#dc2626' }}>Couldn’t load messages</strong>
           {props?.error.message}
         </div>
       )}

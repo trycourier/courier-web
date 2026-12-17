@@ -35,7 +35,7 @@ export const apps: ExampleApp[] = [
     output: 'examples/next-latest/.next/BUILD_ID',
     command: 'yarn workspace next-latest run start --hostname 127.0.0.1 --port 4305',
     catalog: '/examples',
-    extraRoutes: ['/', '/popup-menu', '/ref', '/socket-reconnect'],
+    extraRoutes: ['/', '/socket-reconnect', '/popup-menu', '/ref'],
   },
   {
     name: 'next-12',

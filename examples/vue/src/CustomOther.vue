@@ -13,13 +13,13 @@ const renderLoadingState = (): VNodeChild => h('div', { style: stateStyle }, 'Lo
 
 const renderEmptyState = (): VNodeChild =>
   h('div', { style: stateStyle }, [
-    h('strong', { style: { display: 'block' } }, "You're all caught up"),
+    h('strong', { style: { display: 'block' } }, "You’re all caught up"),
     'New messages will show up here.',
   ]);
 
 const renderErrorState = (props: CourierInboxStateErrorFactoryProps | null | undefined): VNodeChild =>
   h('div', { style: stateStyle }, [
-    h('strong', { style: { display: 'block', color: '#dc2626' } }, "Couldn't load messages"),
+    h('strong', { style: { display: 'block', color: '#dc2626' } }, "Couldn’t load messages"),
     props?.error.message,
   ]);
 

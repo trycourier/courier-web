@@ -1,35 +1,13 @@
-'use client'
+'use client';
 
-import { useEffect, useRef } from 'react'
-import {
-  CourierInbox,
-  useCourier,
-  type CourierInboxElement,
-} from '@trycourier/courier-react'
+import { CourierInbox, type CourierInboxElement } from '@trycourier/courier-react';
 
-export default function ElementRef() {
-
-  const courier = useCourier();
-  const inboxRef = useRef<CourierInboxElement>(null);
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: process.env.NEXT_PUBLIC_USER_ID!,
-      jwt: process.env.NEXT_PUBLIC_JWT!,
-      showLogs: false,
-    });
-  }, []);
-  useEffect(() => {
-    if (inboxRef.current) {
-      inboxRef.current.removeHeader();
-    }
-  }, [inboxRef.current]);
-
-  return (
-    <div style={{ padding: '24px' }}>
-      <CourierInbox ref={inboxRef} />
-    </div>
-  );
-
+// The ref is the <courier-inbox> element itself, so you can call its methods.
+// Here it hides the built-in header as soon as the inbox mounts.
+function hideHeader(inbox: CourierInboxElement | null) {
+  inbox?.removeHeader();
 }
 
+export default function ElementRef() {
+  return <CourierInbox ref={hideHeader} />;
+}

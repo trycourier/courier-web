@@ -1,63 +1,80 @@
-# Next.js (latest)
+# Courier Next.js example
 
-An example app using Next 15 and [`@trycourier/courier-react`](../../@trycourier/courier-react/).
+Every component in [`@trycourier/courier-react`](../../@trycourier/courier-react/) (inbox, popup menu, toast, and preferences) in a Next.js 16 App Router app, built from this repo's SDK packages. It has the same pages as the [React example](../react-latest/). Each page shows one feature and links to its source file.
 
-## Development
+Starting your own app? Install `@trycourier/courier-react` from npm, and mint tokens in a route handler or server action.
 
-From the `courier-web` project root:
+## Run it
 
-1. Install dependencies
+From the repo root, install dependencies and build the SDK packages:
 
-    ```sh
-    yarn install
-    ```
-
-2. Create an `.env` file in this directory (`next-latest`) with the following variables.
-   See [`@trycourier/courier-react`](../../@trycourier/courier-react/) for more information on authenticating with the Courier SDKs.
-
-    ```sh
-    NEXT_PUBLIC_USER_ID={YOUR_USER_ID}
-    NEXT_PUBLIC_JWT={YOUR_JWT}
-    ```
-
-3. Run the example app
-
-    ```sh
-    yarn workspace next-latest run dev
-    ```
-
-4. Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Developing transitive dependencies
-
-While developing transitive dependencies (ex. [`@trycourier/courier-ui-inbox`](../../@trycourier/courier-ui-inbox/)), you'll
-need to manually rebuild the dependency and refresh the web page to see changes. Restarting the Next.js server is not required.
-
-For example, to rebuild the dependency once:
-
-```sh
-yarn workspace @trycourier/courier-ui-inbox run build
+```bash
+yarn install
+yarn build-packages
 ```
 
-Or to watch for changes and continuously rebuild:
+Copy the env file, then add a user ID and a JWT for that user ([get a JWT](#get-a-jwt)):
 
-```sh
-yarn workspace @trycourier/courier-ui-inbox run watch
+```bash
+cp examples/next-latest/.env.example examples/next-latest/.env.local
 ```
 
-> Rebuilding a direct dependency (ex. `@trycourier/courier-react`) is not required, but you may need to refresh the page to see changes.
+Start the dev server and open [localhost:3000](http://localhost:3000):
 
-## Learn More
+```bash
+yarn workspace next-latest dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Edits to the app hot-reload. This app uses the built SDK packages, so after you change one under `@trycourier/`, run `yarn build-packages` again. Without a user ID and JWT, every page still renders, with a notice at the top and no messages.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How it works with the App Router
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Courier components run in the browser, so every demo page starts with `'use client'`.
+- The root layout renders a client `Shell` that signs in once with `useCourier().shared.signIn`, so the pages don't each sign in.
+- `NEXT_PUBLIC_` variables are inlined at build time. Restart the dev server or rebuild after you change `.env.local`.
 
-## Deploy on Vercel
+## Get a JWT
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Mint a token with your Courier API key. The scope names the user and what the token can do:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+curl -X POST https://api.courier.com/auth/issue-token \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "scope": "user_id:example-user inbox:read:messages inbox:write:events read:preferences write:preferences",
+    "expires_in": "1 day"
+  }'
+```
+
+Put `example-user` in `NEXT_PUBLIC_USER_ID` and the returned `token` in `NEXT_PUBLIC_JWT`. In your own app, mint tokens on your server, never in the browser.
+
+## Send a test message
+
+Send the user a message on the inbox channel, and it shows up on every inbox page:
+
+```bash
+curl -X POST https://api.courier.com/send \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": {
+      "to": { "user_id": "example-user" },
+      "content": { "title": "Welcome to Courier", "body": "Your inbox is working." },
+      "routing": { "method": "single", "channels": ["inbox"] }
+    }
+  }'
+```
+
+## EU workspaces
+
+Set `NEXT_PUBLIC_COURIER_REGION=eu` in `.env.local`, and mint the token from `https://api.eu.courier.com/auth/issue-token`. A US token won't work against EU hosts.
+
+## Checks
+
+```bash
+yarn workspace next-latest build
+yarn workspace next-latest lint
+```
+
+`/socket-reconnect` is an SDK regression check, not an example: it signs in three times with the same props, and the inbox shouldn't reload.

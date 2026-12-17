@@ -21,14 +21,14 @@ import { CourierInboxPopupMenuComponent } from '@trycourier/courier-angular';
 
       <ng-template #emptyState>
         <div class="state">
-          <strong style="display: block">You're all caught up</strong>
+          <strong style="display: block">You’re all caught up</strong>
           New messages will show up here.
         </div>
       </ng-template>
 
       <ng-template #errorState let-props>
         <div class="state">
-          <strong style="display: block; color: #dc2626">Couldn't load messages</strong>
+          <strong style="display: block; color: #dc2626">Couldn’t load messages</strong>
           {{ props?.error?.message }}
         </div>
       </ng-template>
