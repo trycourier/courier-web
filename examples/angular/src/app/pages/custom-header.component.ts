@@ -1,12 +1,17 @@
-import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
-import { ElementRef } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import {
   CourierInboxComponent,
-  CourierService,
-  type CourierInboxHeaderFactoryProps,
-  type CourierInboxFeed,
   type CourierInboxElement,
+  type CourierInboxFeed,
+  type CourierInboxHeaderFactoryProps,
 } from '@trycourier/courier-angular';
+
+type HeaderFeed = CourierInboxHeaderFactoryProps['feeds'][number];
+
+const feeds: CourierInboxFeed[] = [
+  { feedId: 'inbox', title: 'Inbox', tabs: [{ datasetId: 'inbox', title: 'Inbox', filter: {} }] },
+  { feedId: 'archive', title: 'Archive', tabs: [{ datasetId: 'archive', title: 'Archive', filter: { archived: true } }] },
+];
 
 @Component({
   selector: 'app-custom-header',
@@ -14,82 +19,39 @@ import {
   imports: [CourierInboxComponent],
   template: `
     <courier-inbox #inbox [feeds]="feeds">
+      <!-- Your header gets every feed, with its tabs, unread counts, and which one is
+           selected. Switch feeds through the inbox element. -->
       <ng-template #header let-props>
-        <div
-          (click)="onHeaderClick(props)"
-          style="background: red; font-size: 24px; padding: 24px; width: 100%;"
-        >
-          {{ selectedFeedId(props) }} - {{ selectedTabId(props) }} - {{ selectedUnreadCount(props) }}
+        <div style="display: flex; gap: 4px; padding: 12px; border-bottom: 1px solid rgb(127 127 127 / 0.25)">
+          @for (feed of props?.feeds ?? []; track feed.feedId) {
+            <button
+              type="button"
+              [attr.aria-pressed]="feed.isSelected"
+              (click)="selectFeed(feed.feedId)"
+              style="padding: 6px 12px; border: 0; border-radius: 6px; color: inherit; font: inherit;
+                     font-size: 14px; cursor: pointer"
+              [style.background]="feed.isSelected ? 'rgb(99 102 241 / 0.15)' : 'transparent'"
+              [style.font-weight]="feed.isSelected ? 600 : 400"
+            >
+              {{ label(feed) }}
+            </button>
+          }
         </div>
       </ng-template>
     </courier-inbox>
   `,
 })
-export class CustomHeaderComponent implements OnInit, AfterViewInit {
-  constructor(private courier: CourierService) {}
+export class CustomHeaderComponent {
+  readonly feeds = feeds;
 
-  @ViewChild('inbox', { read: ElementRef }) inboxRef?: ElementRef<CourierInboxElement>;
+  @ViewChild('inbox', { read: ElementRef }) inbox?: ElementRef<CourierInboxElement>;
 
-  readonly feeds: CourierInboxFeed[] = [
-    {
-      feedId: 'inbox',
-      title: 'Inbox',
-      tabs: [{ datasetId: 'inbox', title: 'Inbox', filter: {} }],
-    },
-    {
-      feedId: 'archive',
-      title: 'Archive',
-      tabs: [
-        { datasetId: 'archive_1', title: 'Archive 1', filter: { archived: true } },
-        { datasetId: 'archive_2', title: 'Archive 2', filter: { archived: true } },
-      ],
-    },
-  ];
-
-  ngOnInit(): void {
-    this.courier.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
+  selectFeed(feedId: string): void {
+    this.inbox?.nativeElement.selectFeed(feedId);
   }
 
-  ngAfterViewInit(): void {
-    // Defer so the SDK component's own ngAfterViewInit (which wires the custom
-    // header factory in a microtask) has run before we manipulate the element.
-    queueMicrotask(() => {
-      const el = this.inboxRef?.nativeElement;
-      if (el) {
-        // Remove the default header so our custom header renders
-        el.removeHeader();
-
-        // Select the feed and tab
-        el.selectFeed('archive');
-        el.selectTab('archive_2');
-      }
-    });
-  }
-
-  private selectedFeed(props: CourierInboxHeaderFactoryProps) {
-    return props?.feeds?.find((feed) => feed.isSelected);
-  }
-
-  private selectedTab(props: CourierInboxHeaderFactoryProps) {
-    return this.selectedFeed(props)?.tabs.find((tab) => tab.isSelected);
-  }
-
-  selectedFeedId(props: CourierInboxHeaderFactoryProps): string {
-    return this.selectedFeed(props)?.feedId ?? '';
-  }
-
-  selectedTabId(props: CourierInboxHeaderFactoryProps): string {
-    return this.selectedTab(props)?.datasetId ?? '';
-  }
-
-  selectedUnreadCount(props: CourierInboxHeaderFactoryProps): number {
-    return this.selectedTab(props)?.unreadCount ?? 0;
-  }
-
-  onHeaderClick(props: CourierInboxHeaderFactoryProps): void {
-    alert(JSON.stringify(props, null, 2));
+  label(feed: HeaderFeed): string {
+    const unread = feed.tabs.reduce((sum, tab) => sum + tab.unreadCount, 0);
+    return unread > 0 ? `${feed.title} (${unread})` : feed.title;
   }
 }

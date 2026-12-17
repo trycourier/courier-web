@@ -1,65 +1,68 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import {
-  CourierToastComponent,
-  CourierService,
-  type InboxAction,
-} from '@trycourier/courier-angular';
+import { Component, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { CourierService, CourierToastComponent } from '@trycourier/courier-angular';
+
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
 @Component({
   selector: 'app-toast-custom',
   standalone: true,
-  imports: [CommonModule, CourierToastComponent],
+  imports: [CourierToastComponent],
+  styles: `
+    .toast-button {
+      padding: 6px 12px;
+      border: 0;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+  `,
   template: `
-    <div
-      style="margin: 0; min-height: 100vh; padding: 40px; box-sizing: border-box; background: white;
-             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;"
-    >
-      <button type="button" (click)="showToast()">Show custom toast</button>
-      <courier-toast>
-        <ng-template #toastItem let-props>
-          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
-            <div style="flex: 1; padding: 16px; background: #f6f6fe; border: 1px solid #c6c2ff; border-radius: 8px;">
-              <strong style="display: block; margin-bottom: 4px;">{{ props?.message?.title }}</strong>
-              <p style="margin: 0; font-size: 14px;">{{ props?.message?.body }}</p>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 8px; min-width: 100px;">
-              <button
-                *ngFor="let action of props?.message?.actions ?? []"
-                (click)="openAction(action)"
-                style="padding: 8px 12px; background: #f6f6fe; border: 1px solid #c6c2ff; border-radius: 8px;"
-              >
-                {{ action.content }}
-              </button>
-            </div>
+    <button type="button" (click)="showToast()">Show a custom toast</button>
+    <courier-toast>
+      <!-- Replaces the whole toast, including its buttons. System colors (Canvas,
+           CanvasText) follow the page's light or dark scheme. -->
+      <ng-template #toastItem let-props>
+        <div
+          style="margin-bottom: 8px; padding: 16px; border: 1px solid rgb(127 127 127 / 0.25); border-radius: 12px;
+                 background: Canvas; color: CanvasText; box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+                 font-family: system-ui, sans-serif"
+        >
+          <strong style="display: block; font-size: 14px">{{ props.message.title }}</strong>
+          <p style="margin: 4px 0 12px; opacity: 0.7; font-size: 13px">{{ props.message.body }}</p>
+          <div style="display: flex; gap: 8px">
+            <button type="button" class="toast-button" style="background: #4f46e5; color: #fff" (click)="viewInbox()">
+              View inbox
+            </button>
+            <button
+              type="button"
+              class="toast-button"
+              style="background: rgb(127 127 127 / 0.15); color: inherit"
+              (click)="courier.removeToastMessage(props.message)"
+            >
+              Dismiss
+            </button>
           </div>
-        </ng-template>
-      </courier-toast>
-    </div>
+        </div>
+      </ng-template>
+    </courier-toast>
   `,
 })
-export class ToastCustomComponent implements OnInit {
-  constructor(private courier: CourierService) {}
-
-  ngOnInit(): void {
-    this.courier.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }
+export class ToastCustomComponent {
+  readonly courier = inject(CourierService);
+  private readonly router = inject(Router);
 
   showToast(): void {
     this.courier.addToastMessage({
-      messageId: 'custom-1',
-      title: '📸 New photos from Fred L.',
-      body: 'Fred shared 4 photos.',
-      actions: [{ content: 'See more' }, { content: 'Mark read' }],
+      messageId: `custom-${nextId++}`,
+      title: 'New photos from Fred L.',
+      body: 'Fred shared 4 photos with you.',
     });
   }
 
-  openAction(action: InboxAction): void {
-    if (action.href) {
-      window.open(action.href);
-    }
+  viewInbox(): void {
+    this.router.navigateByUrl('/examples/inbox');
   }
 }

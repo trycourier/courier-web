@@ -1,9 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import {
-  CourierPreferencesComponent,
-  CourierService,
-  type CourierPreferencesTheme,
-} from '@trycourier/courier-angular';
+import { Component } from '@angular/core';
+import { CourierPreferencesComponent, type CourierPreferencesTheme } from '@trycourier/courier-angular';
 
 const FONT = 'Poppins';
 const ACCENT = '#8B5CF6';
@@ -12,7 +8,7 @@ const lightTheme: CourierPreferencesTheme = {
   primaryColor: ACCENT,
   container: { font: { family: FONT, color: '#1E1B2E' } },
   loading: { font: { family: FONT, size: '14px', weight: '400', color: '#6B6580' } },
-  error: { font: { family: FONT, size: '14px', weight: '400', color: '#DC2626' } },
+  error: { title: { font: { family: FONT, size: '14px', weight: '400', color: '#DC2626' } } },
   section: { title: { family: FONT, size: '18px', weight: '600', color: '#1E1B2E' } },
   topic: {
     title: { family: FONT, size: '16px', weight: '500', color: '#1E1B2E' },
@@ -37,7 +33,7 @@ const darkTheme: CourierPreferencesTheme = {
   primaryColor: ACCENT,
   container: { font: { family: FONT, color: '#F5F3FB' } },
   loading: { font: { family: FONT, size: '14px', weight: '400', color: '#A39FB8' } },
-  error: { font: { family: FONT, size: '14px', weight: '400', color: '#F87171' } },
+  error: { title: { font: { family: FONT, size: '14px', weight: '400', color: '#F87171' } } },
   section: { title: { family: FONT, size: '18px', weight: '600', color: '#F5F3FB' } },
   topic: {
     title: { family: FONT, size: '16px', weight: '500', color: '#F5F3FB' },
@@ -58,32 +54,20 @@ const darkTheme: CourierPreferencesTheme = {
   },
 };
 
+// With no mode set, the component follows the system theme, so it picks
+// lightTheme or darkTheme to match.
+
 @Component({
   selector: 'app-preferences-styled',
   standalone: true,
   imports: [CourierPreferencesComponent],
   template: `
-    <div style="margin: 0; min-height: 100vh; background: #F4F1FB;">
-      <div style="padding: 40px 16px;">
-        <courier-preferences
-          [lightTheme]="lightTheme"
-          [darkTheme]="darkTheme"
-          mode="light"
-        ></courier-preferences>
-      </div>
-    </div>
+    <!-- With no mode set, the component follows the system theme, so it picks
+         lightTheme or darkTheme to match. -->
+    <courier-preferences [lightTheme]="lightTheme" [darkTheme]="darkTheme" />
   `,
 })
-export class PreferencesStyledComponent implements OnInit {
-  constructor(private courier: CourierService) {}
-
+export class PreferencesStyledComponent {
   readonly lightTheme = lightTheme;
   readonly darkTheme = darkTheme;
-
-  ngOnInit(): void {
-    this.courier.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }
 }
