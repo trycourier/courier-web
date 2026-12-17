@@ -1,15 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { CourierInbox, useCourier, type CourierInboxTheme } from '@trycourier/courier-vue';
-
-const courier = useCourier();
-
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
+import { CourierInbox, type CourierInboxTheme } from '@trycourier/courier-vue';
 
 const theme: CourierInboxTheme = {
   popup: {

@@ -1,20 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import {
-  CourierInboxPopupMenu,
-  useCourier,
-  type CourierInboxTheme,
-  type CourierInboxFeed,
-} from '@trycourier/courier-vue';
-
-const courier = useCourier();
-
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
+import { CourierInboxPopupMenu, type CourierInboxFeed, type CourierInboxTheme } from '@trycourier/courier-vue';
 
 const theme: CourierInboxTheme = {
   popup: {
@@ -173,9 +158,9 @@ const feeds: CourierInboxFeed[] = [
       {
         datasetId: 'all',
         title: 'All',
-        filter: {},
-      },
-    ],
+        filter: {}
+      }
+    ]
   },
   {
     feedId: 'jobs',
@@ -184,9 +169,9 @@ const feeds: CourierInboxFeed[] = [
       {
         datasetId: 'jobs',
         title: 'Jobs',
-        filter: { tags: ['job'] },
-      },
-    ],
+        filter: { tags: ['job'] }
+      }
+    ]
   },
   {
     feedId: 'my-posts',
@@ -195,24 +180,24 @@ const feeds: CourierInboxFeed[] = [
       {
         datasetId: 'all-my-posts',
         title: 'All',
-        filter: { tags: ['my_post'] },
+        filter: { tags: ['my_post'] }
       },
       {
         datasetId: 'comments',
         title: 'Comments',
-        filter: { tags: ['comment'] },
+        filter: { tags: ['comment'] }
       },
       {
         datasetId: 'reactions',
         title: 'Reactions',
-        filter: { tags: ['reaction'] },
+        filter: { tags: ['reaction'] }
       },
       {
         datasetId: 'reposts',
         title: 'Reposts',
-        filter: { tags: ['repost'] },
-      },
-    ],
+        filter: { tags: ['repost'] }
+      }
+    ]
   },
   {
     feedId: 'mentions',
@@ -221,20 +206,15 @@ const feeds: CourierInboxFeed[] = [
       {
         datasetId: 'mentions',
         title: 'Mentions',
-        filter: { tags: ['mention'] },
-      },
-    ],
-  },
+        filter: { tags: ['mention'] }
+      }
+    ]
+  }
 ];
 </script>
 
 <template>
   <div :style="{ padding: '24px' }">
-    <CourierInboxPopupMenu
-      :feeds="feeds"
-      :light-theme="theme"
-      :dark-theme="theme"
-      mode="light"
-    />
+    <CourierInboxPopupMenu :feeds="feeds" :light-theme="theme" :dark-theme="theme" mode="light" />
   </div>
 </template>

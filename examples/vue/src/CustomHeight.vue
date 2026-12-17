@@ -1,17 +1,8 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { CourierInbox, useCourier } from '@trycourier/courier-vue';
-
-const courier = useCourier();
-
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
+import { CourierInbox } from '@trycourier/courier-vue';
 </script>
 
 <template>
+  <!-- Any CSS height. Messages past it scroll inside the inbox. -->
   <CourierInbox height="50vh" />
 </template>

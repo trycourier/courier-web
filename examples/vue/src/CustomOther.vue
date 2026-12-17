@@ -1,90 +1,34 @@
 <script setup lang="ts">
-import { h, onMounted, type VNodeChild } from 'vue';
-import {
-  CourierInbox,
-  useCourier,
-  type CourierInboxStateEmptyFactoryProps,
-  type CourierInboxStateLoadingFactoryProps,
-  type CourierInboxStateErrorFactoryProps,
-  type CourierInboxPaginationItemFactoryProps,
-} from '@trycourier/courier-vue';
+import { h, type VNodeChild } from 'vue';
+import { CourierInboxPopupMenu, type CourierInboxStateErrorFactoryProps } from '@trycourier/courier-vue';
 
-const courier = useCourier();
+const stateStyle = {
+  padding: '40px 24px',
+  textAlign: 'center',
+  opacity: 0.8,
+  fontSize: '14px',
+} as const;
 
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-    showLogs: false,
-  });
-});
+const renderLoadingState = (): VNodeChild => h('div', { style: stateStyle }, 'Loading your messages…');
 
-const renderLoadingState = (props: CourierInboxStateLoadingFactoryProps | null | undefined): VNodeChild => {
-  if (!props) return null;
-  return h(
-    'div',
-    {
-      style: {
-        width: '100%',
-        padding: '24px',
-        background: 'red',
-        textAlign: 'center',
-      },
-    },
-    'Custom Loading State'
-  );
-};
+const renderEmptyState = (): VNodeChild =>
+  h('div', { style: stateStyle }, [
+    h('strong', { style: { display: 'block' } }, "You're all caught up"),
+    'New messages will show up here.',
+  ]);
 
-const renderEmptyState = (props: CourierInboxStateEmptyFactoryProps | null | undefined): VNodeChild => {
-  if (!props) return null;
-  return h(
-    'div',
-    {
-      style: {
-        width: '100%',
-        padding: '24px',
-        background: 'green',
-        textAlign: 'center',
-      },
-    },
-    'Custom Empty State'
-  );
-};
+const renderErrorState = (props: CourierInboxStateErrorFactoryProps | null | undefined): VNodeChild =>
+  h('div', { style: stateStyle }, [
+    h('strong', { style: { display: 'block', color: '#dc2626' } }, "Couldn't load messages"),
+    props?.error.message,
+  ]);
 
-const renderErrorState = (props: CourierInboxStateErrorFactoryProps | null | undefined): VNodeChild => {
-  if (!props) return null;
-  return h(
-    'div',
-    {
-      style: {
-        width: '100%',
-        padding: '24px',
-        background: 'blue',
-        textAlign: 'center',
-      },
-    },
-    `Custom Error State: ${props.error.message}`
-  );
-};
-
-const renderPaginationItem = (props: CourierInboxPaginationItemFactoryProps | null | undefined): VNodeChild => {
-  if (!props) return null;
-  return h(
-    'div',
-    {
-      style: {
-        padding: '24px',
-        background: 'yellow',
-        textAlign: 'center',
-      },
-    },
-    'Custom Pagination Item'
-  );
-};
+// Shown at the bottom of the list while the next page loads.
+const renderPaginationItem = (): VNodeChild => h('div', { style: { ...stateStyle, padding: '16px' } }, 'Loading more…');
 </script>
 
 <template>
-  <CourierInbox
+  <CourierInboxPopupMenu
     :render-loading-state="renderLoadingState"
     :render-empty-state="renderEmptyState"
     :render-error-state="renderErrorState"
