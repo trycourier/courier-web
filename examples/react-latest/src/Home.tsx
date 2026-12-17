@@ -1,32 +1,17 @@
-import { useEffect } from 'react';
-import { useCourier, CourierInbox } from '@trycourier/courier-react';
 import { Link } from 'react-router-dom';
+import { CourierInbox } from '@trycourier/courier-react';
 
 export default function Home() {
-
-  const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }, []);
-
-  const handleMessageClick = (props: any) => {
-    alert(JSON.stringify(props, null, 2));
-  };
-
   return (
-    <div style={{ padding: '24px' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <Link to="/examples" style={{ color: '#0066cc', textDecoration: 'underline' }}>
-          View All Examples →
-        </Link>
-      </div>
-      <CourierInbox onMessageClick={handleMessageClick} />
+    <div className="home">
+      <header>
+        <h1>Courier React</h1>
+        <p>
+          The inbox for the user in your <code>.env</code>.{' '}
+          <Link to="/examples">Browse all examples →</Link>
+        </p>
+      </header>
+      <CourierInbox height="70vh" />
     </div>
   );
-
 }
-

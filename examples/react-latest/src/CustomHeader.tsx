@@ -1,81 +1,50 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react';
 import {
   CourierInbox,
-  useCourier,
-  type CourierInboxHeaderFactoryProps,
-  type CourierInboxFeed,
   type CourierInboxElement,
+  type CourierInboxFeed,
+  type CourierInboxHeaderFactoryProps,
 } from '@trycourier/courier-react';
 
-const CustomHeader = (props: CourierInboxHeaderFactoryProps) => {
-  const selectedFeed = props.feeds.find(feed => feed.isSelected);
-  const selectedTab = selectedFeed?.tabs.find(tab => tab.isSelected);
+const feeds: CourierInboxFeed[] = [
+  { feedId: 'inbox', title: 'Inbox', tabs: [{ datasetId: 'inbox', title: 'Inbox', filter: {} }] },
+  { feedId: 'archive', title: 'Archive', tabs: [{ datasetId: 'archive', title: 'Archive', filter: { archived: true } }] },
+];
 
-  return (
-    <div 
-      onClick={() => alert(JSON.stringify(props, null, 2))}
-      style={{
-        background: 'red',
-        fontSize: '24px',
-        padding: '24px',
-        width: '100%'
-      }}>
-      {selectedFeed?.feedId ?? ''} - {selectedTab?.datasetId ?? ''} - {selectedTab?.unreadCount ?? 0}
+export default function CustomHeader() {
+  const inbox = useRef<CourierInboxElement>(null);
+
+  // Your header gets every feed, with its tabs, unread counts, and which one is
+  // selected. Switch feeds through the inbox element.
+  const renderHeader = (props: CourierInboxHeaderFactoryProps | null | undefined) => (
+    <div style={{ display: 'flex', gap: 4, padding: 12, borderBottom: '1px solid rgb(127 127 127 / 0.25)' }}>
+      {props?.feeds.map(feed => {
+        const unread = feed.tabs.reduce((sum, tab) => sum + tab.unreadCount, 0);
+        return (
+          <button
+            key={feed.feedId}
+            type="button"
+            aria-pressed={feed.isSelected}
+            onClick={() => inbox.current?.selectFeed(feed.feedId)}
+            style={{
+              padding: '6px 12px',
+              border: 0,
+              borderRadius: 6,
+              background: feed.isSelected ? 'rgb(99 102 241 / 0.15)' : 'transparent',
+              color: 'inherit',
+              font: 'inherit',
+              fontSize: 14,
+              fontWeight: feed.isSelected ? 600 : 400,
+              cursor: 'pointer',
+            }}
+          >
+            {feed.title}
+            {unread > 0 && ` (${unread})`}
+          </button>
+        );
+      })}
     </div>
   );
-};
 
-export default function App() {
-
-  const courier = useCourier();
-  const inboxRef = useRef<CourierInboxElement>(null);
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-      showLogs: false,
-    });
-  }, []);
-
-  useEffect(() => {
-    if (inboxRef.current) {
-      // Remove the header
-      inboxRef.current.removeHeader();
-
-      // Select the feed and tab
-      inboxRef.current.selectFeed('archive');
-      inboxRef.current.selectTab('archive_2');
-    }
-  }, [inboxRef.current]);
-
-  const feeds: CourierInboxFeed[] = [
-    {
-      feedId: 'inbox',
-      title: 'Inbox',
-      tabs: [
-        { datasetId: 'inbox', title: 'Inbox', filter: {} }
-      ]
-    },
-    {
-      feedId: 'archive',
-      title: 'Archive',
-      tabs: [
-        { datasetId: 'archive_1', title: 'Archive 1', filter: { archived: true } },
-        { datasetId: 'archive_2', title: 'Archive 2', filter: { archived: true } }
-      ]
-    }
-  ];
-
-  return (
-    <CourierInbox
-      ref={inboxRef}
-      feeds={feeds}
-      renderHeader={props => {
-        if (!props) return <></>;
-        return <CustomHeader {...props} />;
-      }}
-    />
-  );
-
+  return <CourierInbox ref={inbox} feeds={feeds} renderHeader={renderHeader} />;
 }

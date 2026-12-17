@@ -22,7 +22,7 @@ A subset of `examples/*` are **framework-SDK showcases**: the same catalogue of 
 
 ## The parity contract
 
-1. **Same route paths.** Each showcase's router must expose the identical set of paths as `react-latest/src/App.tsx`. The `Examples` index page links to every route; the `Home` page is the entry point.
+1. **Same route paths.** Each showcase's catalog must list the identical set of paths as `react-latest/src/catalog.tsx`. The catalog drives the `Examples` index page, the routes, and each page's header (title, description, source link); the `Home` page is the entry point.
 2. **Same demos.** Each route renders the framework-native equivalent of the same react-latest page — same feature, same copy (with the framework name swapped), same inline styling/intent.
 3. **Same credentials wiring.** Authenticate with `VITE_USER_ID` / `VITE_JWT` (Vite) or `NEXT_PUBLIC_*` (Next). `vue`/`angular`/`web-js` share one `.env` via Vite's `envDir: ../web-js`; see [add-example-app](../add-example-app/SKILL.md).
 
@@ -30,9 +30,9 @@ A subset of `examples/*` are **framework-SDK showcases**: the same catalogue of 
 
 When you add/change a demo in one showcase (usually `react-latest`):
 
-1. **Capture the route + page.** Note the new `<Route path>` and read the page component fully.
-2. **For each other showcase that ships its SDK**, create the equivalent page and register the same route. Apply the translation rules below.
-3. **Update that showcase's `Examples` index** so the new demo is linked (and `Home` if relevant).
+1. **Capture the catalog entry + page.** Note the new entry in `catalog.tsx` (path, title, description, file) and read the page component fully.
+2. **For each other showcase that ships its SDK**, create the equivalent page and add the same entry to its catalog. Apply the translation rules below.
+3. **Keep sign-in in the layout.** Demo pages don't call `signIn`; the shared layout signs in once from `.env`.
 4. **Build each touched showcase** (see Verify). Don't leave a showcase half-ported.
 
 ## React → Vue translation (`courier-react` → `courier-vue`)
@@ -52,9 +52,8 @@ Nearly mechanical: swap the import specifier to `@trycourier/courier-react-17` a
 ## Verify
 
 ```bash
-# Route parity — the path lists should match (modulo framework syntax):
-grep -oE 'path="[^"]+"' examples/react-latest/src/App.tsx | sort
-grep -oE "path: '[^']+'" examples/vue/src/router.ts | sort
+# Route parity: the catalog path lists should match.
+grep -oE "path: '/examples[^']*'" examples/react-latest/src/catalog.tsx | sort
 
 # Each touched showcase must build cleanly:
 yarn workspace react-latest run build
