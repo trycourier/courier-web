@@ -1,45 +1,24 @@
-import { useEffect } from 'react';
 import { CourierToast, useCourier } from '@trycourier/courier-react-17';
+
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
 export default function ToastBasic() {
   const courier = useCourier();
 
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }, []);
-
+  // New inbox messages show up as toasts on their own. This adds one by hand.
   const showToast = () => {
     courier.toast.addMessage({
-      messageId: 'basic-1',
-      title: '📸 New photos from Fred L.',
-      body: 'Fred shared 4 photos.',
-      actions: [
-        { content: 'See more' },
-        { content: 'Mark read' },
-      ],
+      messageId: `basic-${nextId++}`,
+      title: 'New photos from Fred L.',
+      body: 'Fred shared 4 photos with you.',
     });
   };
 
   return (
-    <div
-      style={{
-        margin: 0,
-        minHeight: '100vh',
-        padding: 40,
-        boxSizing: 'border-box',
-        background: 'white',
-        fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
-      }}
-    >
-      <button type="button" onClick={showToast}>
-        Show basic toast
-      </button>
+    <>
+      <button type="button" onClick={showToast}>Show a toast</button>
       <CourierToast />
-    </div>
+    </>
   );
 }
-

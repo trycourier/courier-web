@@ -1,104 +1,66 @@
 <script setup lang="ts">
-import { h, onMounted, type VNodeChild } from 'vue';
-import {
-  CourierToast,
-  useCourier,
-  type CourierToastItemFactoryProps,
-} from '@trycourier/courier-vue';
+import { h, type VNodeChild } from 'vue';
+import { useRouter } from 'vue-router';
+import { CourierToast, useCourier, type CourierToastItemFactoryProps } from '@trycourier/courier-vue';
 
-const courier = useCourier();
+const { toast } = useCourier();
+const router = useRouter();
 
-onMounted(() => {
-  // Authenticate with the Courier backend
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
 const showToast = () => {
-  courier.toast.value.addMessage({
-    messageId: 'custom-1',
-    title: '📸 New photos from Fred L.',
-    body: 'Fred shared 4 photos.',
-    actions: [{ content: 'See more' }, { content: 'Mark read' }],
+  toast.value.addMessage({
+    messageId: `custom-${nextId++}`,
+    title: 'New photos from Fred L.',
+    body: 'Fred shared 4 photos with you.',
   });
 };
 
-// Render a custom component for each toast item
-const renderToastItem = (props: CourierToastItemFactoryProps): VNodeChild => {
-  const { message } = props;
-  return h(
+const buttonStyle = (background: string, color: string) => ({
+  padding: '6px 12px',
+  border: 0,
+  borderRadius: '6px',
+  background,
+  color,
+  font: 'inherit',
+  fontSize: '13px',
+  cursor: 'pointer',
+});
+
+// Replaces the whole toast, including its buttons.
+const renderToastItem = ({ message }: CourierToastItemFactoryProps): VNodeChild =>
+  h(
     'div',
     {
       style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
         marginBottom: '8px',
+        padding: '16px',
+        border: '1px solid rgb(127 127 127 / 0.25)',
+        borderRadius: '12px',
+        // System colors follow the page's light or dark scheme.
+        background: 'Canvas',
+        color: 'CanvasText',
+        boxShadow: '0 4px 12px rgb(0 0 0 / 0.08)',
+        fontFamily: 'system-ui, sans-serif',
       },
     },
     [
-      h(
-        'div',
-        {
-          style: {
-            flex: 1,
-            padding: '16px',
-            background: '#f6f6fe',
-            border: '1px solid #c6c2ff',
-            borderRadius: '8px',
-          },
-        },
-        [
-          h('strong', { style: { display: 'block', marginBottom: '4px' } }, message.title),
-          h('p', { style: { margin: 0, fontSize: '14px' } }, message.body),
-        ]
-      ),
-      h(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            minWidth: '100px',
-          },
-        },
-        (message.actions ?? []).map((action, index) =>
-          h(
-            'button',
-            {
-              key: index,
-              onClick: () => window.open(action.href),
-              style: {
-                padding: '8px 12px',
-                background: '#f6f6fe',
-                border: '1px solid #c6c2ff',
-                borderRadius: '8px',
-              },
-            },
-            action.content
-          )
-        )
-      ),
-    ]
+      h('strong', { style: { display: 'block', fontSize: '14px' } }, message.title),
+      h('p', { style: { margin: '4px 0 12px', opacity: 0.7, fontSize: '13px' } }, message.body),
+      h('div', { style: { display: 'flex', gap: '8px' } }, [
+        h('button', { type: 'button', style: buttonStyle('#4f46e5', '#fff'), onClick: () => router.push('/examples/inbox') }, 'View inbox'),
+        h(
+          'button',
+          { type: 'button', style: buttonStyle('rgb(127 127 127 / 0.15)', 'inherit'), onClick: () => toast.value.removeMessage(message) },
+          'Dismiss',
+        ),
+      ]),
+    ],
   );
-};
 </script>
 
 <template>
-  <div
-    :style="{
-      margin: 0,
-      minHeight: '100vh',
-      padding: '40px',
-      boxSizing: 'border-box',
-      background: 'white',
-      fontFamily: `-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif`,
-    }"
-  >
-    <button type="button" @click="showToast">Show custom toast</button>
-    <CourierToast :render-toast-item="renderToastItem" />
-  </div>
+  <button type="button" @click="showToast">Show a custom toast</button>
+  <CourierToast :render-toast-item="renderToastItem" />
 </template>

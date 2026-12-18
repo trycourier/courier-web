@@ -61,7 +61,7 @@ export abstract class CourierThemeManager<TTheme> {
    */
   public setLightTheme(theme: TTheme) {
     this._lightTheme = theme;
-    if (this._systemMode === 'light') {
+    if (this.resolvedMode === 'light') {
       this.updateTheme();
     }
   }
@@ -71,7 +71,7 @@ export abstract class CourierThemeManager<TTheme> {
    */
   public setDarkTheme(theme: TTheme) {
     this._darkTheme = theme;
-    if (this._systemMode === 'dark') {
+    if (this.resolvedMode === 'dark') {
       this.updateTheme();
     }
   }
@@ -81,6 +81,13 @@ export abstract class CourierThemeManager<TTheme> {
    */
   public get currentSystemTheme(): SystemThemeMode {
     return this._systemMode;
+  }
+
+  /**
+   * The mode in effect: the mode set with setMode, or the system mode when that is 'system'.
+   */
+  protected get resolvedMode(): SystemThemeMode {
+    return this._userMode === 'system' ? this._systemMode : this._userMode;
   }
 
   /**
@@ -94,8 +101,7 @@ export abstract class CourierThemeManager<TTheme> {
    * Update the theme based on current mode
    */
   protected updateTheme() {
-    // Use the user mode or fallback to the system mode
-    const mode = this._userMode === 'system' ? this._systemMode : this._userMode;
+    const mode = this.resolvedMode;
 
     // Get the theme
     const theme = mode === 'light' ? this._lightTheme : this._darkTheme;

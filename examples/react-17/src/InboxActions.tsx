@@ -1,39 +1,22 @@
-import { useEffect } from 'react'
-import {
-  CourierInbox,
-  useCourier,
-  type CourierInboxListItemFactoryProps,
-  type CourierInboxListItemActionFactoryProps,
-} from '@trycourier/courier-react-17';
+import { useState } from 'react';
+import { CourierInbox } from '@trycourier/courier-react-17';
 
-export default function App() {
-
-  const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }, []);
+export default function InboxActions() {
+  const [lastEvent, setLastEvent] = useState('Click, long-press, or use an action on a message.');
 
   return (
-    <CourierInbox
-      onMessageClick={({ message, index }: CourierInboxListItemFactoryProps) => {
-        alert("Message clicked at index " + index + ":\n" + JSON.stringify(message, null, 2));
-      }}
-      onMessageActionClick={({ message, action, index }: CourierInboxListItemActionFactoryProps) => {
-        alert(
-          "Message action clicked at index " + index + ":\n" +
-          "Action: " + JSON.stringify(action, null, 2) + "\n" +
-          "Message: " + JSON.stringify(message, null, 2)
-        );
-      }}
-      onMessageLongPress={({ message, index }: CourierInboxListItemFactoryProps) => {
-        alert("Message long pressed at index " + index + ":\n" + JSON.stringify(message, null, 2));
-      }}
-    />
+    <>
+      <p
+        role="status"
+        style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: 8, background: 'rgb(127 127 127 / 0.12)', fontSize: 14 }}
+      >
+        {lastEvent}
+      </p>
+      <CourierInbox
+        onMessageClick={({ message, index }) => setLastEvent(`Clicked message ${index + 1}: "${message.title}"`)}
+        onMessageActionClick={({ message, action }) => setLastEvent(`Clicked "${action.content}" on "${message.title}"`)}
+        onMessageLongPress={({ message }) => setLastEvent(`Long-pressed "${message.title}"`)}
+      />
+    </>
   );
-
 }
-

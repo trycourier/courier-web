@@ -1,71 +1,52 @@
 <script setup lang="ts">
-import { h, onMounted, ref, type VNodeChild } from 'vue';
+import { h, ref, type VNodeChild } from 'vue';
 import {
   CourierInbox,
-  useCourier,
-  type CourierInboxHeaderFactoryProps,
-  type CourierInboxFeed,
   type CourierInboxElement,
+  type CourierInboxFeed,
+  type CourierInboxHeaderFactoryProps,
 } from '@trycourier/courier-vue';
 
-const courier = useCourier();
-const inboxComp = ref<{ getElement: () => CourierInboxElement | null } | null>(null);
-
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-    showLogs: false,
-  });
-
-  const el = inboxComp.value?.getElement();
-  if (el) {
-    // Remove the header
-    el.removeHeader();
-
-    // Select the feed and tab
-    el.selectFeed('archive');
-    el.selectTab('archive_2');
-  }
-});
-
 const feeds: CourierInboxFeed[] = [
-  {
-    feedId: 'inbox',
-    title: 'Inbox',
-    tabs: [{ datasetId: 'inbox', title: 'Inbox', filter: {} }],
-  },
-  {
-    feedId: 'archive',
-    title: 'Archive',
-    tabs: [
-      { datasetId: 'archive_1', title: 'Archive 1', filter: { archived: true } },
-      { datasetId: 'archive_2', title: 'Archive 2', filter: { archived: true } },
-    ],
-  },
+  { feedId: 'inbox', title: 'Inbox', tabs: [{ datasetId: 'inbox', title: 'Inbox', filter: {} }] },
+  { feedId: 'archive', title: 'Archive', tabs: [{ datasetId: 'archive', title: 'Archive', filter: { archived: true } }] },
 ];
 
-const renderHeader = (props: CourierInboxHeaderFactoryProps | null | undefined): VNodeChild => {
-  if (!props) return null;
-  const selectedFeed = props.feeds.find((feed) => feed.isSelected);
-  const selectedTab = selectedFeed?.tabs.find((tab) => tab.isSelected);
+const inbox = ref<{ getElement: () => CourierInboxElement | null }>();
 
-  return h(
+// Your header gets every feed, with its tabs, unread counts, and which one is
+// selected. Switch feeds through the inbox element.
+const renderHeader = (props: CourierInboxHeaderFactoryProps | null | undefined): VNodeChild =>
+  h(
     'div',
-    {
-      onClick: () => alert(JSON.stringify(props, null, 2)),
-      style: {
-        background: 'red',
-        fontSize: '24px',
-        padding: '24px',
-        width: '100%',
-      },
-    },
-    `${selectedFeed?.feedId ?? ''} - ${selectedTab?.datasetId ?? ''} - ${selectedTab?.unreadCount ?? 0}`
+    { style: { display: 'flex', gap: '4px', padding: '12px', borderBottom: '1px solid rgb(127 127 127 / 0.25)' } },
+    props?.feeds.map(feed => {
+      const unread = feed.tabs.reduce((sum, tab) => sum + tab.unreadCount, 0);
+      return h(
+        'button',
+        {
+          key: feed.feedId,
+          type: 'button',
+          'aria-pressed': feed.isSelected,
+          onClick: () => inbox.value?.getElement()?.selectFeed(feed.feedId),
+          style: {
+            padding: '6px 12px',
+            border: 0,
+            borderRadius: '6px',
+            background: feed.isSelected ? 'rgb(99 102 241 / 0.15)' : 'transparent',
+            color: 'inherit',
+            font: 'inherit',
+            fontSize: '14px',
+            fontWeight: feed.isSelected ? 600 : 400,
+            cursor: 'pointer',
+          },
+        },
+        unread > 0 ? `${feed.title} (${unread})` : feed.title,
+      );
+    }),
   );
-};
 </script>
 
 <template>
-  <CourierInbox ref="inboxComp" :feeds="feeds" :render-header="renderHeader" />
+  <CourierInbox ref="inbox" :feeds="feeds" :render-header="renderHeader" />
 </template>

@@ -1,65 +1,41 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onBeforeUnmount } from 'vue';
 import { CourierToast, useCourier } from '@trycourier/courier-vue';
 
 const AUTO_DISMISS_TIMEOUT_MS = 6000;
 const STACK_STAGGER_MS = 400;
 
-const courier = useCourier();
+const { toast } = useCourier();
+const timers: number[] = [];
 
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
-// Toasts are matched to messages by id, so each one needs a distinct id.
-let count = 0;
+// Don't add toasts to another page after you leave this one.
+onBeforeUnmount(() => timers.forEach(clearTimeout));
 
 const showToast = () => {
-  count += 1;
-  courier.toast.value.addMessage({
-    messageId: `auto-dismiss-${count}`,
-    title: `📸 New photos from Fred L. (${count})`,
-    body: 'Fred shared 4 photos.',
-    actions: [{ content: 'See more' }, { content: 'Mark read' }],
+  toast.value.addMessage({
+    messageId: `auto-dismiss-${nextId++}`,
+    title: 'New photos from Fred L.',
+    body: 'Fred shared 4 photos with you.',
   });
 };
 
-const showToastStack = () => {
-  // Space the burst out so the stack visibly builds instead of landing all at once.
+// Spaced out so you can watch the stack build.
+const showThree = () => {
   showToast();
-  setTimeout(showToast, STACK_STAGGER_MS);
-  setTimeout(showToast, STACK_STAGGER_MS * 2);
+  timers.push(window.setTimeout(showToast, STACK_STAGGER_MS), window.setTimeout(showToast, STACK_STAGGER_MS * 2));
 };
 </script>
 
 <template>
-  <div
-    :style="{
-      margin: 0,
-      minHeight: '100vh',
-      padding: '40px',
-      boxSizing: 'border-box',
-      background: 'white',
-      fontFamily: `-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif`,
-    }"
-  >
-    <h1 :style="{ margin: '0 0 6px', fontSize: '22px' }">Toast — Auto-dismiss timer</h1>
-    <p :style="{ margin: '0 0 20px', fontSize: '13px', color: '#555555', maxWidth: '560px' }">
-      Each toast dismisses itself after {{ AUTO_DISMISS_TIMEOUT_MS / 1000 }} seconds, counted
-      down by the timer bar across the top of the toast. Only the toast on top of the stack
-      counts down — the ones behind it freeze until they surface, so a burst of toasts drains
-      one at a time instead of expiring together. Hover the stack to freeze every countdown;
-      they resume from where they left off once the cursor leaves.
-    </p>
-
-    <div :style="{ display: 'flex', gap: '8px' }">
-      <button type="button" @click="showToast">Show timed toast</button>
-      <button type="button" @click="showToastStack">Show 3 timed toasts</button>
-    </div>
-
-    <CourierToast auto-dismiss :auto-dismiss-timeout-ms="AUTO_DISMISS_TIMEOUT_MS" />
+  <div :style="{ display: 'flex', gap: '8px' }">
+    <button type="button" @click="showToast">Show a toast</button>
+    <button type="button" @click="showThree">Show three</button>
   </div>
+  <p :style="{ opacity: 0.7, fontSize: '14px' }">
+    Only the top toast counts down, so a stack closes one at a time. Hover to pause.
+  </p>
+  <CourierToast auto-dismiss :auto-dismiss-timeout-ms="AUTO_DISMISS_TIMEOUT_MS" />
 </template>

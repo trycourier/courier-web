@@ -4,74 +4,77 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Data: Datastore listener · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-
-  <div style="padding: 24px;" id="total-unread-count">Total Unread Count: 0</div>
+  <main class="demo">
+    <p style="font-size: 32px; font-weight: 600; margin: 0">
+      <span id="unread-count">0</span>
+      <span style="font-size: 14px; font-weight: 400; opacity: 0.7">unread</span>
+    </p>
+    <h2 style="font-size: 14px; margin: 24px 0 8px">Latest events</h2>
+    <ol id="events" reversed style="margin: 0; padding-left: 24px; font-size: 13px; line-height: 1.7">
+      <li id="empty-events" style="list-style: none; margin-left: -24px; opacity: 0.7">Nothing yet. Send this user a message to see events arrive.</li>
+    </ol>
+  </main>
 
   <script type="module">
-    import { Courier, CourierInbox, CourierInboxDatastore, CourierInboxDataStoreListener } from '@trycourier/courier-ui-inbox';
+    import {
+      Courier,
+      CourierInbox,
+      CourierInboxDatastore,
+      CourierInboxDataStoreListener,
+    } from '@trycourier/courier-ui-inbox';
 
-    const totalUnreadEl = document.getElementById('total-unread-count');
+    const MAX_EVENTS = 20;
+    const unreadCount = document.getElementById('unread-count');
+    const events = document.getElementById('events');
 
-    // Create the listener – only update the single unread count element
-    const listener = new CourierInboxDataStoreListener({
-      onDataSetChange(dataset) {
-        console.log("DataSet changed", dataset);
-      },
-      onPageAdded(dataset) {
-        console.log("Page added", dataset);
-      },
-      onUnreadCountChange(unreadCount, datasetId) {
-        console.log("Unread count changed", unreadCount, datasetId);
-      },
-      onTotalUnreadCountChange(totalUnreadCount) {
-        console.log("Total unread count changed", totalUnreadCount);
-        if (totalUnreadEl) {
-          totalUnreadEl.textContent = `Total Unread Count: ${totalUnreadCount}`;
-        }
-      },
-      onMessageAdd(message, index, datasetId) {
-        console.log("Message added", message, index, datasetId);
-      },
-      onMessageRemove(message, index, datasetId) {
-        console.log("Message removed", message, index, datasetId);
-      },
-      onMessageUpdate(message, index, datasetId) {
-        console.log("Message updated", message, index, datasetId);
-      },
-      onError(error) {
-        console.error(error);
-      }
-    });
-
-    // Register the listener
-    CourierInboxDatastore.shared.addDataStoreListener(listener);
-
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
-
-    // Load the inbox and start listening for updates
-    const loadInbox = async () => {
-      CourierInboxDatastore.shared.registerFeeds(CourierInbox.defaultFeeds());
-      await CourierInboxDatastore.shared.listenForUpdates();
-      await CourierInboxDatastore.shared.load();
+    const logEvent = (text) => {
+      document.getElementById('empty-events')?.remove();
+      const item = document.createElement('li');
+      item.textContent = text;
+      events.prepend(item);
+      while (events.children.length > MAX_EVENTS) events.lastElementChild.remove();
     };
 
-    loadInbox();
-
-    // Clean up listener if the page is unloaded
-    window.addEventListener('beforeunload', () => {
-      CourierInboxDatastore.shared.removeDataStoreListener(listener);
+    // Every callback is optional. Add the ones you need.
+    const listener = new CourierInboxDataStoreListener({
+      onTotalUnreadCountChange(count) {
+        unreadCount.textContent = String(count);
+      },
+      onDataSetChange(dataset) {
+        logEvent(`Loaded ${dataset.messages.length} messages into "${dataset.id}"`);
+      },
+      onPageAdded(dataset) {
+        logEvent(`Loaded another page into "${dataset.id}"`);
+      },
+      onMessageAdd(message, index, datasetId) {
+        logEvent(`Added "${message.title ?? message.messageId}" to "${datasetId}"`);
+      },
+      onMessageUpdate(message, index, datasetId) {
+        logEvent(`Updated "${message.title ?? message.messageId}" in "${datasetId}"`);
+      },
+      onMessageRemove(message, index, datasetId) {
+        logEvent(`Removed "${message.title ?? message.messageId}" from "${datasetId}"`);
+      },
+      onError(error) {
+        logEvent(`Error: ${error.message}`);
+      },
     });
-  </script>
 
+    CourierInboxDatastore.shared.addDataStoreListener(listener);
+
+    // With no <courier-inbox> on the page, load the messages yourself. This needs a
+    // signed-in user, so skip it until .env is set.
+    if (Courier.shared.client) {
+      CourierInboxDatastore.shared.registerFeeds(CourierInbox.defaultFeeds());
+      CourierInboxDatastore.shared.listenForUpdates().then(() => CourierInboxDatastore.shared.load());
+    }
+  </script>
 </body>
 
 </html>

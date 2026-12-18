@@ -4,68 +4,45 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Popup menu: Custom states · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-
-  <div style="padding: 24px;">
+  <main class="demo">
     <courier-inbox-popup-menu id="inbox"></courier-inbox-popup-menu>
-  </div>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
+    import '@trycourier/courier-ui-inbox';
 
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
-
-    // Reference the courier-inbox element
     const inbox = document.getElementById('inbox');
 
-    // Set a custom loading state
-    inbox.setLoadingState(props => {
-      const loading = document.createElement('div');
-      loading.style.padding = '24px';
-      loading.style.background = 'red';
-      loading.textContent = 'Custom Loading State';
-      return loading;
-    });
+    const state = (title, detail, titleColor = 'inherit') => {
+      const el = document.createElement('div');
+      Object.assign(el.style, { padding: '40px 24px', textAlign: 'center', opacity: '0.7', fontSize: '14px' });
+      if (title) {
+        const strong = document.createElement('strong');
+        strong.textContent = title;
+        Object.assign(strong.style, { display: 'block', color: titleColor });
+        el.append(strong);
+      }
+      el.append(detail);
+      return el;
+    };
 
-    // Set a custom empty state
-    inbox.setEmptyState(props => {
-      const empty = document.createElement('div');
-      empty.style.padding = '24px';
-      empty.style.background = 'green';
-      empty.textContent = 'Custom Empty State';
-      return empty;
-    });
+    inbox.setLoadingState(() => state(null, 'Loading your messages…'));
+    inbox.setEmptyState(() => state('You’re all caught up', 'New messages will show up here.'));
+    inbox.setErrorState((props) => state('Couldn’t load messages', props?.error.message ?? '', '#dc2626'));
 
-    // Set a custom error state
-    inbox.setErrorState(props => {
-      const error = document.createElement('div');
-      error.style.padding = '24px';
-      error.style.background = 'blue';
-      error.textContent = 'Custom Error State';
-      return error;
+    // Shown at the bottom of the list while the next page loads.
+    inbox.setPaginationItem(() => {
+      const el = state(null, 'Loading more…');
+      el.style.padding = '16px';
+      return el;
     });
-
-    // Set a custom pagination state
-    inbox.setPaginationItem(props => {
-      const pagination = document.createElement('div');
-      pagination.style.padding = '24px';
-      pagination.style.background = 'yellow';
-      pagination.textContent = 'Custom Pagination Item';
-      return pagination;
-    });
-
   </script>
-
 </body>
 
 </html>
-
-

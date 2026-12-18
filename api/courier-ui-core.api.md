@@ -467,6 +467,7 @@ export abstract class CourierThemeManager<TTheme> {
     // (undocumented)
     protected abstract mergeTheme(mode: SystemThemeMode, theme: TTheme): TTheme;
     get mode(): CourierComponentThemeMode;
+    protected get resolvedMode(): SystemThemeMode;
     setDarkTheme(theme: TTheme): void;
     setLightTheme(theme: TTheme): void;
     setMode(mode: CourierComponentThemeMode): void;

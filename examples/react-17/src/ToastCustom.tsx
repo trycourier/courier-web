@@ -1,103 +1,88 @@
-import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom';
 import {
   CourierToast,
   useCourier,
   type CourierToastItemFactoryProps,
 } from '@trycourier/courier-react-17';
 
-// Render a custom component
-const CustomToastItem = ({ message }: CourierToastItemFactoryProps) => (
-  <div style={{
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    marginBottom: '8px'
-  }}>
-    <div style={{
-      flex: 1,
-      padding: '16px',
-      background: '#f6f6fe',
-      border: '1px solid #c6c2ff',
-      borderRadius: '8px',
-    }}>
-      <strong style={{ display: 'block', marginBottom: '4px' }}>
-        {message.title}
-      </strong>
-      <p style={{ margin: 0, fontSize: '14px' }}>
-        {message.body}
-      </p>
-    </div>
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '8px',
-      minWidth: '100px'
-    }}>
-      {message.actions?.map((action, index) => (
-        <button
-          key={index}
-          onClick={() => window.open(action.href)}
-          style={{
-            padding: '8px 12px',
-            background: '#f6f6fe',
-            border: '1px solid #c6c2ff',
-            borderRadius: '8px',
-          }}
-        >
-          {action.content}
-        </button>
-      ))}
-    </div>
-  </div>
-);
+type ToastCardProps = CourierToastItemFactoryProps & {
+  onView: () => void;
+  onDismiss: () => void;
+};
 
-export default function App() {
-  const courier = useCourier();
-
-  useEffect(() => {
-    // Authenticate with the Courier backend
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }, []);
-
-  const showToast = () => {
-    courier.toast.addMessage({
-      messageId: "custom-1",
-      title: "📸 New photos from Fred L.",
-      body: "Fred shared 4 photos.",
-      actions: [
-        {
-          content: "See more"
-        },
-        {
-          content: "Mark read"
-        }
-      ]
-    });
-  };
-
+// Replaces the whole toast, including its buttons.
+function ToastCard({ message, onView, onDismiss }: ToastCardProps) {
   return (
     <div
       style={{
-        margin: 0,
-        minHeight: '100vh',
-        padding: 40,
-        boxSizing: 'border-box',
-        background: 'white',
-        fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
+        display: 'flex',
+        gap: 12,
+        alignItems: 'flex-start',
+        marginBottom: 8,
+        padding: 16,
+        border: '1px solid rgb(127 127 127 / 0.25)',
+        borderRadius: 12,
+        // System colors follow the page's light or dark scheme.
+        background: 'Canvas',
+        color: 'CanvasText',
+        boxShadow: '0 4px 12px rgb(0 0 0 / 0.08)',
+        fontFamily: 'system-ui, sans-serif',
       }}
     >
-      <button type="button" onClick={showToast}>
-        Show custom toast
-      </button>
-      <CourierToast
-        renderToastItem={(props) => <CustomToastItem {...props} />}
-      />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <strong style={{ display: 'block', fontSize: 14 }}>{message.title}</strong>
+        <p style={{ margin: '4px 0 12px', opacity: 0.7, fontSize: 13 }}>{message.body}</p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" onClick={onView} style={buttonStyle('#4f46e5', '#fff')}>
+            View inbox
+          </button>
+          <button type="button" onClick={onDismiss} style={buttonStyle('rgb(127 127 127 / 0.15)', 'inherit')}>
+            Dismiss
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
+const buttonStyle = (background: string, color: string) => ({
+  padding: '6px 12px',
+  border: 0,
+  borderRadius: 6,
+  background,
+  color,
+  font: 'inherit',
+  fontSize: 13,
+  cursor: 'pointer',
+});
+
+export default function ToastCustom() {
+  const courier = useCourier();
+  const navigate = useNavigate();
+
+  const showToast = () => {
+    courier.toast.addMessage({
+      messageId: `custom-${nextId++}`,
+      title: 'New photos from Fred L.',
+      body: 'Fred shared 4 photos with you.',
+    });
+  };
+
+  return (
+    <>
+      <button type="button" onClick={showToast}>Show a custom toast</button>
+      <CourierToast
+        renderToastItem={props => (
+          <ToastCard
+            {...props}
+            onView={() => navigate('/examples/inbox')}
+            onDismiss={() => courier.toast.removeMessage(props.message)}
+          />
+        )}
+      />
+    </>
+  );
+}

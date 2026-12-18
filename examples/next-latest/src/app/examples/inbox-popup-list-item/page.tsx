@@ -1,44 +1,57 @@
-'use client'
+'use client';
 
-import { useEffect } from 'react'
 import {
   CourierInboxPopupMenu,
   useCourier,
   type CourierInboxListItemFactoryProps,
+  type InboxMessage,
 } from '@trycourier/courier-react';
 
-const CustomListItem = ({ message, index }: CourierInboxListItemFactoryProps) => (
-  <pre style={{
-    padding: '24px',
-    borderBottom: '1px solid #e0e0e0',
-    margin: '0'
-  }}>
-    {JSON.stringify({ message, index }, null, 2)}
-  </pre>
-);
+type MessageRowProps = {
+  message: InboxMessage;
+  onClick: () => void;
+};
 
-export default function PopupCustomListItem() {
-
-  const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: process.env.NEXT_PUBLIC_USER_ID!,
-      jwt: process.env.NEXT_PUBLIC_JWT!,
-      showLogs: false,
-    });
-  }, []);
-
+function MessageRow({ message, onClick }: MessageRowProps) {
+  const unread = !message.read;
   return (
-    <div style={{ padding: '24px' }}>
-      <CourierInboxPopupMenu
-        renderListItem={(props: CourierInboxListItemFactoryProps | null | undefined) => {
-          if (!props) return <></>;
-          return <CustomListItem {...props} />;
-        }}
-      />
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        display: 'block',
+        width: '100%',
+        padding: '12px 16px',
+        border: 0,
+        borderBottom: '1px solid rgb(127 127 127 / 0.15)',
+        borderLeft: `3px solid ${unread ? '#4f46e5' : 'transparent'}`,
+        background: 'transparent',
+        color: 'inherit',
+        font: 'inherit',
+        textAlign: 'left',
+        cursor: 'pointer',
+      }}
+    >
+      <strong style={{ display: 'block', fontSize: 14, fontWeight: unread ? 600 : 500 }}>
+        {message.title}
+      </strong>
+      <span style={{ display: 'block', marginTop: 2, opacity: 0.7, fontSize: 13 }}>
+        {message.preview ?? message.body}
+      </span>
+    </button>
   );
-
 }
 
+export default function PopupCustomListItem() {
+  const { inbox } = useCourier();
+
+  // Your row replaces the built-in one, so wire up its behavior yourself:
+  // here a click marks the message read.
+  return (
+    <CourierInboxPopupMenu
+      renderListItem={(props: CourierInboxListItemFactoryProps | null | undefined) =>
+        props && <MessageRow message={props.message} onClick={() => inbox.readMessage(props.message)} />
+      }
+    />
+  );
+}

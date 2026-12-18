@@ -2,16 +2,12 @@
   "name": "web-js",
   "private": true,
   "version": "1.0.0",
-  "main": "index.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "description": "Courier web components examples",
   "dependencies": {
     "@trycourier/courier-ui-inbox": "file:../../@trycourier/courier-ui-inbox",
     "@trycourier/courier-ui-toast": "file:../../@trycourier/courier-ui-toast",

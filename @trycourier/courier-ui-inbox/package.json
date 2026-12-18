@@ -39,8 +39,11 @@
   "author": "Courier",
   "license": "MIT",
   "repository": {
-    "url": "https://github.com/trycourier/courier-web"
+    "type": "git",
+    "url": "git+https://github.com/trycourier/courier-web.git",
+    "directory": "@trycourier/courier-ui-inbox"
   },
+  "bugs": "https://github.com/trycourier/courier-web/issues",
   "homepage": "https://www.courier.com/docs/sdk-libraries/courier-web-components",
   "files": [
     "dist"

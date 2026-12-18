@@ -1,70 +1,73 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import {
-  useCourier,
-  type CourierUserPreferencesTopic,
-  defaultFeeds,
-} from '@trycourier/courier-vue';
+import { computed, ref, watch } from 'vue';
+import { defaultFeeds, useCourier, type CourierUserPreferencesTopic } from '@trycourier/courier-vue';
 
+// Your own UI on top of Courier's data: no inbox or preferences component.
 const { auth, inbox, preferences } = useCourier();
 const topics = ref<CourierUserPreferencesTopic[]>([]);
+const preferencesError = ref<string>();
 
-onMounted(() => {
-  // Authenticate the user
-  auth.value.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-    showLogs: false,
-  });
+// Wait for sign-in, then load once per signed-in user.
+watch(
+  () => auth.value.userId,
+  userId => {
+    if (!userId) return;
 
-  // Load the inbox
-  loadInbox();
+    inbox.value.registerFeeds(defaultFeeds());
+    inbox.value.listenForUpdates().then(() => inbox.value.load());
 
-  // Load preferences
-  loadPreferences();
-});
+    preferences
+      .getUserPreferences()
+      .then(result => (topics.value = result.items))
+      .catch((error: Error) => (preferencesError.value = error.message));
+  },
+  { immediate: true },
+);
 
-async function loadInbox() {
-  inbox.value.registerFeeds(defaultFeeds());
+const messages = computed(() => inbox.value.feeds['all_messages']);
 
-  // Set up socket listener for real-time updates
-  await inbox.value.listenForUpdates();
-
-  // Load the initial inbox data
-  await inbox.value.load();
-
-  // Fetch the next page of messages if possible
-  await fetchNextPageOfMessages();
-}
-
-async function fetchNextPageOfMessages() {
-  const nextPage = await inbox.value.fetchNextPageOfMessages({ datasetId: 'all_messages' });
-  if (nextPage && nextPage.canPaginate) {
-    await fetchNextPageOfMessages();
-  }
-}
-
-async function loadPreferences() {
-  const prefs = await preferences.getUserPreferences();
-  topics.value = prefs.items;
-}
+// A topic the user hasn't changed reports UNKNOWN. Show its default instead, the
+// same way the preferences component does.
+const statusLabels: Record<string, string> = { OPTED_IN: 'on', OPTED_OUT: 'off', REQUIRED: 'required' };
+const statusLabel = (topic: CourierUserPreferencesTopic) =>
+  statusLabels[topic.status === 'UNKNOWN' ? topic.defaultStatus : topic.status] ?? 'not set';
 </script>
 
 <template>
-  <div>
-    <div :style="{ padding: '24px' }">Total Unread Count: {{ inbox.totalUnreadCount }}</div>
-    <ul>
-      <li
-        v-for="message in inbox.feeds['all_messages']?.messages ?? []"
-        :key="message.messageId"
-        :style="{ backgroundColor: message.read ? 'transparent' : 'red' }"
+  <div :style="{ display: 'grid', gap: '24px', maxWidth: '560px', fontSize: '14px' }">
+    <section>
+      <h2 :style="{ fontSize: '16px' }">Messages · {{ inbox.totalUnreadCount ?? 0 }} unread</h2>
+      <p v-if="inbox.error" :style="{ color: '#dc2626' }">{{ inbox.error.message }}</p>
+      <ul :style="{ margin: 0, padding: 0, listStyle: 'none' }">
+        <li
+          v-for="message in messages?.messages ?? []"
+          :key="message.messageId"
+          :style="{ padding: '10px 0', borderBottom: '1px solid rgb(127 127 127 / 0.15)', fontWeight: message.read ? 400 : 600 }"
+        >
+          {{ message.title }}
+          <button v-if="!message.read" type="button" :style="{ marginLeft: '12px' }" @click="inbox.readMessage(message)">
+            Mark read
+          </button>
+        </li>
+      </ul>
+      <button
+        v-if="messages?.canPaginate"
+        type="button"
+        :style="{ marginTop: '12px' }"
+        @click="inbox.fetchNextPageOfMessages({ datasetId: 'all_messages' })"
       >
-        {{ message.title }}
-      </li>
-    </ul>
-    <h3>User Preferences</h3>
-    <ul>
-      <li v-for="topic in topics" :key="topic.topicId">{{ topic.topicName }} — {{ topic.status }}</li>
-    </ul>
+        Load more
+      </button>
+    </section>
+
+    <section>
+      <h2 :style="{ fontSize: '16px' }">Preferences</h2>
+      <p v-if="preferencesError" :style="{ color: '#dc2626' }">{{ preferencesError }}</p>
+      <ul :style="{ margin: 0, paddingLeft: '18px' }">
+        <li v-for="topic in topics" :key="topic.topicId">
+          {{ topic.topicName }}: {{ statusLabel(topic) }}
+        </li>
+      </ul>
+    </section>
   </div>
 </template>

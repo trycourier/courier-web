@@ -1,38 +1,205 @@
-@import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Used by the themed demos. */
+@font-face {
+  font-family: 'Poppins';
+  src: url('/Poppins-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-poppins: var(--font-poppins);
+:root {
+  /* The Courier components follow the system theme by default, so the page does too. */
+  color-scheme: light dark;
+  --background: #fff;
+  --text: #18181b;
+  --muted: #52525b;
+  --border: #e4e4e7;
+  --border-hover: #a1a1aa;
+  --surface: #fafafa;
+  --accent: #4f46e5;
+  --notice-background: #fffbeb;
+  --notice-border: #fde68a;
+  --notice-text: #78350f;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
-    --foreground: #ededed;
+    --text: #fafafa;
+    --muted: #a1a1aa;
+    --border: #27272a;
+    --border-hover: #52525b;
+    --surface: #18181b;
+    --accent: #a5b4fc;
+    --notice-background: #2a1f05;
+    --notice-border: #5c4708;
+    --notice-text: #fde68a;
   }
 }
 
 body {
+  margin: 0;
+  min-width: 320px;
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
 
-.center {
+a {
+  color: var(--accent);
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Buttons on the demo pages. Buttons inside custom renders style themselves. */
+.demo button:not([style]) {
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.demo button:not([style]):hover {
+  border-color: var(--border-hover);
+}
+
+.demo button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Shown until .env has a user ID and JWT. */
+.setup-notice {
+  padding: 10px 24px;
+  background: var(--notice-background);
+  border-bottom: 1px solid var(--notice-border);
+  color: var(--notice-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Above every demo: back link, source link, title, description. */
+.page-header {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px 24px 16px;
+  box-sizing: border-box;
+}
+
+.page-header nav {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 100px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 13px;
 }
 
-.test {
-  color: red;
+.page-header nav a {
+  text-decoration: none;
+}
+
+.page-header nav a:hover {
+  text-decoration: underline;
+}
+
+.page-header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.demo {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 24px 40px;
+  box-sizing: border-box;
+}
+
+.home,
+.catalog {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+  box-sizing: border-box;
+}
+
+.home header,
+.catalog header {
+  margin-bottom: 24px;
+}
+
+.home header p,
+.catalog header p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.catalog section {
+  margin-bottom: 28px;
+}
+
+.catalog h2 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 120ms, background 120ms;
+}
+
+.card:hover {
+  border-color: var(--border-hover);
+  background: var(--background);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.card span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
 }

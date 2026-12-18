@@ -1,20 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { CourierInboxPopupMenu, useCourier } from '@trycourier/courier-vue';
-
-const courier = useCourier();
-
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-    showLogs: false,
-  });
-});
+import { CourierInboxPopupMenu } from '@trycourier/courier-vue';
 </script>
 
 <template>
-  <div :style="{ padding: '24px' }">
-    <CourierInboxPopupMenu />
-  </div>
+  <CourierInboxPopupMenu />
 </template>

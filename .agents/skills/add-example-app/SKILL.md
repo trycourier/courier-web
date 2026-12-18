@@ -20,7 +20,6 @@ Add the new workspace name to the `exampleApp` input's `options` array:
     "web-js",
     "vue",          // ← new examples go here
     "next-latest",
-    "next-12",
     "react-latest",
     "react-17",
     "designer"
