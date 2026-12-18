@@ -3,7 +3,7 @@ import { defineComponent, h } from "vue";
 import { mount, type VueWrapper } from "@vue/test-utils";
 import type { CourierProps, InboxMessage } from "@trycourier/courier-js";
 import { useCourier, type UseCourierResult } from "../../composables/use-courier";
-import { env } from "../utils";
+import { describeLive, env } from "../utils";
 
 function getSignInProps(): CourierProps {
   return {
@@ -43,7 +43,7 @@ function renderCourierComposable(): { result: UseCourierResult; wrapper: VueWrap
   return { result, wrapper };
 }
 
-describe("useCourier (E2E)", () => {
+describeLive("useCourier (E2E)", () => {
   let wrapperLast: VueWrapper | undefined;
   let signOutLast: (() => void) | undefined;
 

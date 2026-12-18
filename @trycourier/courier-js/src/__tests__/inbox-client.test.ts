@@ -1,8 +1,8 @@
 import { CourierGetInboxMessagesQueryFilter } from '../types/inbox';
 import { InboxMessageEvent } from '../types/socket/protocol/messages';
-import { env, getClient } from './utils';
+import { describeLive, env, getClient } from './utils';
 
-describe('InboxClient', () => {
+describeLive('InboxClient', () => {
   const courierClient = getClient();
 
   describe('getMessages', () => {

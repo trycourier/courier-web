@@ -29,6 +29,9 @@ jobs:
       - name: Run courier-angular tests
         run: yarn workspace @trycourier/courier-angular run test
         env:
+          # Secrets reach pushes and same-repo pull requests but not forks. Where they
+          # should be present, a missing one fails the live suites instead of skipping them.
+          COURIER_TEST_REQUIRE_LIVE: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
           JWT: ${{ secrets.JWT }}
           USER_ID: ${{ secrets.USER_ID }}
           COURIER_REST_URL: ${{ secrets.COURIER_REST_URL }}

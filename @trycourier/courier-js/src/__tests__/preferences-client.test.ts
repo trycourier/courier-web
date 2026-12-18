@@ -1,6 +1,6 @@
-import { env, getClient } from './utils';
+import { describeLive, env, getClient } from './utils';
 
-describe('PreferenceClient', () => {
+describeLive('PreferenceClient', () => {
   const courierClient = getClient();
 
   it('should fetch user preferences successfully', async () => {

@@ -1,7 +1,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useCourier } from '@trycourier/courier-react-components';
 import type { CourierProps, InboxMessage } from '@trycourier/courier-js';
-import { env } from '../utils';
+import { describeLive, env } from '../utils';
 
 function getSignInProps(): CourierProps {
   return {
@@ -20,7 +20,7 @@ function getSignInProps(): CourierProps {
   };
 }
 
-describe('useCourier (E2E)', () => {
+describeLive('useCourier (E2E)', () => {
   let unmountLast: (() => void) | undefined;
   let signOutLast: (() => void) | undefined;
 
