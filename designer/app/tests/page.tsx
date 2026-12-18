@@ -17,6 +17,7 @@ import {
 } from '@/components/CourierTestsTab';
 import { getPresetApiUrls } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
+import { readSessionApiKey, useSessionApiKey, writeSessionApiKey } from '@/app/lib/api-key-session';
 import {
   ArrowLeft as ArrowLeftBase,
   Loader2 as Loader2Base,
@@ -303,11 +304,27 @@ function TestsPageContent() {
   const [controlsReady, setControlsReady] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
   const [testEnv, setTestEnv] = useState<TestApiEnvironment>(() => initialParsedRef.current!.env);
-  const [sessionForm, setSessionForm] = useState<TestsSharedFieldValues>(() => initialParsedRef.current!.form);
+  // The API key is kept in sessionStorage, never the URL. This content renders only on
+  // the client (useSearchParams bails out of prerendering), so read it up front: the
+  // first JWT request then already carries the override.
+  const [sessionForm, setSessionForm] = useState<TestsSharedFieldValues>(() => ({
+    ...initialParsedRef.current!.form,
+    apiKey: readSessionApiKey() ?? '',
+  }));
   const [sessionCommitted, setSessionCommitted] = useState<TestsSharedFieldValues>(() => ({
     ...initialParsedRef.current!.form,
+    apiKey: readSessionApiKey() ?? '',
   }));
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Follow changes to the stored key made elsewhere (e.g. "Clear API key override").
+  const storedApiKey = useSessionApiKey() ?? '';
+  const [syncedApiKey, setSyncedApiKey] = useState(storedApiKey);
+  if (storedApiKey !== syncedApiKey) {
+    setSyncedApiKey(storedApiKey);
+    setSessionForm((prev) => ({ ...prev, apiKey: storedApiKey }));
+    setSessionCommitted((prev) => ({ ...prev, apiKey: storedApiKey }));
+  }
 
   useEffect(() => {
     const urlCanon = canonicalTestsQueryString(searchParams);
@@ -322,9 +339,10 @@ function TestsPageContent() {
     }
 
     const parsed = parseTestsPageQuery(searchParams);
-    setSessionForm(parsed.form);
+    const form = { ...parsed.form, apiKey: readSessionApiKey() ?? '' };
+    setSessionForm(form);
     setTestEnv(parsed.env);
-    setSessionCommitted(parsed.form);
+    setSessionCommitted(form);
     lastWrittenQueryRef.current = urlCanon;
   }, [searchParams]);
 
@@ -358,6 +376,7 @@ function TestsPageContent() {
 
   const handleSaveSession = useCallback(() => {
     setSessionCommitted({ ...sessionForm });
+    writeSessionApiKey(sessionForm.apiKey);
     applySharedRef.current?.(sessionForm);
     setIsMobileMenuOpen(false);
   }, [sessionForm]);
