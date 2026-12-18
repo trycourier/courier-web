@@ -186,7 +186,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                 type="text"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder="pk_prod_..."
+                placeholder="Your Courier API key"
                 className="font-mono flex-1 min-w-0"
               />
               <CopyFieldButton value={apiKey} label="API key" className="shrink-0" />

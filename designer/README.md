@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Courier Inbox demo
 
-## Getting Started
+The Next.js app behind [courier.com/inbox-demo](https://www.courier.com/inbox-demo). It renders the Courier web SDK components (Inbox, popup menu, toasts, preferences) from this monorepo's packages, sends test messages, and runs the SDK test page at `/inbox-demo/tests`.
 
-First, run the development server:
+## Run it locally
+
+From the repository root:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+yarn install
+yarn build-packages
+cp designer/.env.example designer/.env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set `COURIER_AUTH_TOKEN` in `designer/.env.local` to a Courier API key from [Settings > API Keys](https://app.courier.com/settings/api-keys). The server routes use it to issue user JWTs and send test messages. `INTERNAL_API_ENVIRONMENTS` is optional and only needed to target non-public environments.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd designer
+yarn dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open [http://localhost:3000/inbox-demo](http://localhost:3000/inbox-demo). The app is served under the `/inbox-demo` base path, so `localhost:3000` on its own returns 404.
 
-## Learn More
+## API key override
 
-To learn more about Next.js, take a look at the following resources:
+Advanced mode (`?advanced=true`) and the tests page accept an API key that overrides the server's key for the current tab. It is kept in `sessionStorage` and never written to the URL, so it stays out of browser history, shared links and analytics. Old links that still carry `?apiKey=` are cleaned up before any other script runs (`app/lib/api-key-scrub.js`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Checks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+yarn test        # node --test, no network or credentials needed
+yarn lint
+yarn build
+```
