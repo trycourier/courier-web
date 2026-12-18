@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Poppins, Montserrat, Playfair_Display, Raleway } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { API_KEY_SCRUB_SCRIPT } from "@/app/lib/api-key-scrub";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -74,6 +75,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head suppressHydrationWarning>
+        {/* Must run before Google Tag Manager: removes a legacy ?apiKey= from the URL so analytics never sees it. */}
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: API_KEY_SCRUB_SCRIPT }} />
         {/* Google Tag Manager - suppressHydrationWarning: extensions can inject scripts into head */}
         <script
           suppressHydrationWarning

@@ -17,6 +17,7 @@ import {
 } from '@/components/CourierTestsTab';
 import { getPresetApiUrls } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
+import { readSessionApiKey, writeSessionApiKey } from '@/app/lib/api-key-session';
 import {
   ArrowLeft as ArrowLeftBase,
   Loader2 as Loader2Base,
@@ -309,6 +310,15 @@ function TestsPageContent() {
   }));
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  // The API key is kept in sessionStorage, never the URL. Load it after mount so
+  // server and client render the same initial form.
+  useEffect(() => {
+    const apiKey = readSessionApiKey();
+    if (!apiKey) return;
+    setSessionForm((prev) => ({ ...prev, apiKey }));
+    setSessionCommitted((prev) => ({ ...prev, apiKey }));
+  }, []);
+
   useEffect(() => {
     const urlCanon = canonicalTestsQueryString(searchParams);
 
@@ -322,9 +332,10 @@ function TestsPageContent() {
     }
 
     const parsed = parseTestsPageQuery(searchParams);
-    setSessionForm(parsed.form);
+    const form = { ...parsed.form, apiKey: readSessionApiKey() ?? '' };
+    setSessionForm(form);
     setTestEnv(parsed.env);
-    setSessionCommitted(parsed.form);
+    setSessionCommitted(form);
     lastWrittenQueryRef.current = urlCanon;
   }, [searchParams]);
 
@@ -358,6 +369,7 @@ function TestsPageContent() {
 
   const handleSaveSession = useCallback(() => {
     setSessionCommitted({ ...sessionForm });
+    writeSessionApiKey(sessionForm.apiKey);
     applySharedRef.current?.(sessionForm);
     setIsMobileMenuOpen(false);
   }, [sessionForm]);

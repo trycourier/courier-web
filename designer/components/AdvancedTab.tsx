@@ -10,6 +10,7 @@ import {
   getPresetApiUrls,
 } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
+import { useSessionApiKey, writeSessionApiKey } from '@/app/lib/api-key-session';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -38,8 +39,14 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
   const [inboxGraphql, setInboxGraphql] = useState(apiUrls.inbox.graphql);
   const [inboxWebSocket, setInboxWebSocket] = useState(apiUrls.inbox.webSocket);
 
-  const initialApiKey = searchParams.get('apiKey') || '';
-  const [apiKey, setApiKey] = useState(initialApiKey);
+  // Follow the stored key when it changes (e.g. loaded after hydration).
+  const storedApiKey = useSessionApiKey();
+  const [apiKey, setApiKey] = useState(storedApiKey ?? '');
+  const [syncedApiKey, setSyncedApiKey] = useState(storedApiKey);
+  if (storedApiKey !== syncedApiKey) {
+    setSyncedApiKey(storedApiKey);
+    setApiKey(storedApiKey ?? '');
+  }
   const isCustom = selectedEnv === 'custom';
 
   const handleSave = () => {
@@ -84,11 +91,9 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
       params.delete('inboxWebSocket');
     }
 
-    if (apiKey.trim()) {
-      params.set('apiKey', apiKey.trim());
-    } else {
-      params.delete('apiKey');
-    }
+    // The key goes to sessionStorage, never the URL (history, shared links, analytics).
+    writeSessionApiKey(apiKey);
+    params.delete('apiKey');
 
     const basePath = '/inbox-demo';
     let path = pathname;
@@ -117,7 +122,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     courierGraphql !== apiUrls.courier.graphql ||
     inboxGraphql !== apiUrls.inbox.graphql ||
     inboxWebSocket !== apiUrls.inbox.webSocket ||
-    apiKey !== initialApiKey;
+    apiKey !== (storedApiKey ?? '');
 
   const handleEnvironmentChange = (nextEnv: ApiEnvironment) => {
     setSelectedEnv(nextEnv);

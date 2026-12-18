@@ -98,8 +98,8 @@ const normalizeBase = (url: string): string =>
 /**
  * Picks the credential to use for a request against `courierRest`.
  *
- * An explicit `apiKey` from the caller always wins — that's the `?apiKey=`
- * override, and it's how the Custom environment reaches an arbitrary host.
+ * An explicit `apiKey` from the caller always wins — that's the API key
+ * override from the Advanced tab, and it's how the Custom environment reaches an arbitrary host.
  *
  * Otherwise the server is about to spend one of *its own* credentials, so
  * `courierRest` must be an environment we recognize. Refusing unknown hosts

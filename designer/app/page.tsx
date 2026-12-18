@@ -26,6 +26,7 @@ import {
   getApiUrlsFromSearchParams
 } from "@/app/lib/api-urls";
 import { useApiEnvironments } from "@/app/lib/use-api-environments";
+import { useSessionApiKey } from "@/app/lib/api-key-session";
 import { themePresets, type ThemePreset } from '@/components/theme-presets';
 import { ExternalLink as ExternalLinkBase, FlaskConical as FlaskConicalBase, Send as SendBase, X as XBase } from 'lucide-react';
 
@@ -116,8 +117,8 @@ function HomeContent() {
   // Tenant to scope the session to (advanced mode only). Empty means unscoped.
   const tenantId = searchParams.get('tenantId') || undefined;
 
-  // Get apiKey override from query params
-  const overrideApiKey = searchParams.get('apiKey') || undefined;
+  // API key override, kept in sessionStorage (never the URL). See app/lib/api-key-session.ts.
+  const overrideApiKey = useSessionApiKey();
   const brandId = searchParams.get('brandId') || undefined;
   const topicId = searchParams.get('topicId') || undefined;
   const clientKey = searchParams.get('clientKey') || undefined;
