@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-ui-toast",
-  "version": "2.4.5",
+  "version": "2.4.6",
   "description": "Drop-in toast notifications as Web Components, for any framework or none. Real-time in-app notifications from Courier.",
   "exports": {
     ".": {
@@ -46,7 +46,7 @@
   ],
   "dependencies": {
     "@trycourier/courier-js": "3.7.3",
-    "@trycourier/courier-ui-core": "2.5.4"
+    "@trycourier/courier-ui-core": "2.5.5"
   },
   "devDependencies": {
     "@types/jest": "29.5.14",

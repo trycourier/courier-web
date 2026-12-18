@@ -1,5 +1,12 @@
 # @trycourier/courier-ui-toast
 
+## 2.4.6
+
+### Patch Changes
+
+- Updated dependencies [[`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23)]:
+  - @trycourier/courier-ui-core@2.5.5
+
 ## 2.4.5
 
 ### Patch Changes

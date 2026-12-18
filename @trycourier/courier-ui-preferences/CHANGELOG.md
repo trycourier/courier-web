@@ -1,5 +1,14 @@
 # @trycourier/courier-ui-preferences
 
+## 1.3.7
+
+### Patch Changes
+
+- [#291](https://github.com/trycourier/courier-web/pull/291) [`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Fix preference centers that run different themes on one page sharing colors: each `<courier-preferences>` now styles only its own subtree. The empty and error states, and the header description, now follow a theme change at runtime (`setMode`, or the system switching light/dark) instead of keeping the old mode's look.
+
+- Updated dependencies [[`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23)]:
+  - @trycourier/courier-ui-core@2.5.5
+
 ## 1.3.6
 
 ### Patch Changes
