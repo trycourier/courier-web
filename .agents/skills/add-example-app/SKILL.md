@@ -18,11 +18,13 @@ Add the new workspace name to the `exampleApp` input's `options` array:
   "description": "Select example app to run",
   "options": [
     "web-js",
-    "vue",          // ← new examples go here
+    "vue",
+    "angular",
     "next-latest",
     "react-latest",
     "react-17",
-    "designer"
+    "designer",
+    "<name>"        // ← the new example
   ]
 }
 ```
@@ -37,7 +39,7 @@ When scaffolding `examples/<name>`:
 2. **`.vscode/launch.json`** — add `<name>` to the `exampleApp` options (above). **This is the step most easily forgotten.**
 3. **Depend on the SDK packages** via `file:` references, e.g. `"@trycourier/courier-ui-inbox": "file:../../@trycourier/courier-ui-inbox"`.
 4. **Vite apps:** alias the `@trycourier/*` packages to their `src/` and add a `server.watch` allow-list, so the example tracks package source. Copy the pattern from `examples/web-js/vite.config.ts` or `examples/vue/vite.config.ts`.
-5. **Credentials** — examples authenticate with `VITE_USER_ID` / `VITE_JWT`. Each `.env` is gitignored. To avoid re-entering credentials per example, the web-component examples (`vue`, `angular`) share one set by pointing Vite's `envDir` at `examples/web-js` — do the same for new web-component examples rather than adding a separate `.env`.
+5. **Credentials** — Vite examples authenticate with `VITE_USER_ID` / `VITE_JWT`, Next.js ones with `NEXT_PUBLIC_USER_ID` / `NEXT_PUBLIC_JWT`. Env files are gitignored. Pick one of the two existing patterns and say which in the README: share `examples/web-js/.env` by pointing Vite's `envDir` at `examples/web-js` (as `vue` and `angular` do), or commit an `.env.example` in the app and read its own `.env` (as `react-latest` and `react-17` do).
 6. **`README.md`** — document where credentials come from and the run command, matching the other examples.
 7. **Run `yarn install`** from the repo root so the new workspace is linked.
 
