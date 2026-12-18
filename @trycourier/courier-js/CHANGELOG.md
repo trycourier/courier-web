@@ -1,5 +1,11 @@
 # @trycourier/courier-js
 
+## 3.7.4
+
+### Patch Changes
+
+- [#289](https://github.com/trycourier/courier-web/pull/289) [`ccca967`](https://github.com/trycourier/courier-web/commit/ccca96722d8504e42e79c2854d03208196a4cfd6) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Describe the package on npm, and link its docs, source, and issue tracker
+
 ## 3.7.3
 
 ### Patch Changes
