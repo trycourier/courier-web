@@ -57,6 +57,8 @@ places a change of that kind has to touch.
 
 - Match the surrounding code's style, naming, and comment density. Comments explain
   *why*, not *what*.
+- UI changes follow [DESIGN.md](DESIGN.md): the palette, the theming model, and the
+  UX decisions the components share.
 - A behavior change to a component needs both: a test where the behavior can be
   expressed, and a check in a real browser via an example app — jsdom has no
   hit-testing, no `:hover`, no layout, and no CSS animations, so hover, stacking,
