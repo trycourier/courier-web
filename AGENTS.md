@@ -33,7 +33,7 @@ yarn test:examples           # smoke-test every example page in Chromium (after 
 yarn generate-api-docs       # refresh api/*.api.md after an intentional API change
 yarn build-packages:ci       # what CI runs: build + API report check
 yarn verify-published        # check npm serves the versions this checkout claims
-yarn analyze <package>       # build one package and print its bundle + gzip size
+yarn analyze <package>       # build one Vite package (e.g. courier-ui-inbox), print bundle + gzip sizes
 ```
 
 ## Skills
