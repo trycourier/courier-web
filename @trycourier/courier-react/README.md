@@ -12,6 +12,8 @@ Add a real-time notification inbox, toasts, and a preference center to your Reac
 
 > **New to Courier?** Get a real-time notification inbox running in two files with the [React quickstart](https://www.courier.com/docs/guides/add-an-inbox-to-react). It includes a finished app to clone.
 
+> **Want to see it working?** The [React example app](https://github.com/trycourier/courier-web/tree/main/examples/react-latest) and the [Next.js example app](https://github.com/trycourier/courier-web/tree/main/examples/next-latest) have runnable pages for the inbox, popup menu, toasts, and preferences, each linking to its source.
+
 > **Building with an AI coding agent?** Connect [Courier's MCP server and skills](https://www.courier.com/docs/get-started/build-with-ai) so your agent writes current Courier code.
 
 > **Not using React?** Use [`@trycourier/courier-vue`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-vue) for Vue, [`@trycourier/courier-angular`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-angular) for Angular, or the [`@trycourier/courier-ui-inbox`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-ui-inbox) Web Components for any other JavaScript project.

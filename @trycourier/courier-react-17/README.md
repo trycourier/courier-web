@@ -14,6 +14,8 @@ This package exposes the same API as [`@trycourier/courier-react`](https://githu
 
 > **New to Courier?** Get a real-time notification inbox running in two files with the [React quickstart](https://www.courier.com/docs/guides/add-an-inbox-to-react). On React 17, install `@trycourier/courier-react-17` wherever it says `@trycourier/courier-react`. The API is identical.
 
+> **Want to see it working?** The [React 17 example app](https://github.com/trycourier/courier-web/tree/main/examples/react-17) has runnable pages for the inbox, popup menu, toasts, and preferences, each linking to its source.
+
 > **Building with an AI coding agent?** Connect [Courier's MCP server and skills](https://www.courier.com/docs/get-started/build-with-ai) so your agent writes current Courier code.
 
 > **Using React 18+?** Install [`@trycourier/courier-react`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-react) instead.
