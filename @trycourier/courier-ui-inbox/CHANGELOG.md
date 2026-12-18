@@ -1,5 +1,14 @@
 # @trycourier/courier-ui-inbox
 
+## 2.7.8
+
+### Patch Changes
+
+- [#291](https://github.com/trycourier/courier-web/pull/291) [`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Fix `selectFeed()` and `selectTab()` on `<courier-inbox>` rejecting as an unhandled promise when no user is signed in. Before sign-in they now only switch the view (signing in loads every tab), and a tab that fails to load shows the list's error state instead of a loading skeleton that never resolves.
+
+- Updated dependencies [[`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23)]:
+  - @trycourier/courier-ui-core@2.5.5
+
 ## 2.7.7
 
 ### Patch Changes

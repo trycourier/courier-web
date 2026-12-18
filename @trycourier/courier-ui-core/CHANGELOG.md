@@ -1,5 +1,11 @@
 # @trycourier/courier-ui-core
 
+## 2.5.5
+
+### Patch Changes
+
+- [#291](https://github.com/trycourier/courier-web/pull/291) [`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Fix empty and error states on one page sharing their title color: each `CourierInfoState` now scopes its title styles to itself.
+
 ## 2.5.4
 
 ### Patch Changes
