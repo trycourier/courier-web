@@ -7,7 +7,9 @@ export class CourierRequestError extends Error {
   constructor(
     public code: number,
     message: string,
-    public type?: string
+    public type?: string,
+    /** The request field the error is about, when the API names one. */
+    public field?: string
   ) {
     super(message);
     this.name = 'CourierRequestError';
@@ -51,7 +53,9 @@ export async function http(props: {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH',
   headers?: Record<string, string>,
   body?: any,
-  validCodes?: number[]
+  validCodes?: number[],
+  /** Leave request and response bodies out of the logs, e.g. when they hold message text. */
+  omitBodiesFromLogs?: boolean
 }): Promise<any> {
   const validCodes = props.validCodes ?? [200];
 
@@ -76,7 +80,7 @@ export async function http(props: {
       url: request.url,
       method: request.method,
       headers: Object.fromEntries(request.headers.entries()),
-      body: props.body
+      body: props.omitBodiesFromLogs ? '[omitted]' : props.body
     });
   }
 
@@ -110,7 +114,7 @@ export async function http(props: {
   if (uid) {
     logResponse(props.options.logger, uid, 'HTTP', {
       status: response.status,
-      response: data
+      response: props.omitBodiesFromLogs ? '[omitted]' : data
     });
   }
 
@@ -119,7 +123,8 @@ export async function http(props: {
     throw new CourierRequestError(
       response.status,
       data?.message || 'Unknown Error',
-      data?.type
+      data?.type,
+      data?.field
     );
   }
 

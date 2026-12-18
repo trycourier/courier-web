@@ -29,6 +29,297 @@ export class BrandClient extends Client {
     }): Promise<CourierBrand>;
 }
 
+// Warning: (ae-missing-release-tag) "Conversation" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface Conversation {
+    assigneeId?: string | null;
+    // (undocumented)
+    awaitingReplySince: string | null;
+    // (undocumented)
+    createdAt: string;
+    done?: boolean;
+    doneAt?: string | null;
+    doneBy?: ConversationActor | null;
+    // (undocumented)
+    externalRef: string | null;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    initiatedBy: {
+        type: 'user' | (string & {});
+        userId: string;
+    } | null;
+    lastMessage?: ConversationMessage | null;
+    // (undocumented)
+    lastMessageAt: string | null;
+    lastSeq: number;
+    // (undocumented)
+    metadata: Record<string, string | number | boolean>;
+    // (undocumented)
+    participantCount: number;
+    participants?: ConversationParticipant[];
+    readPositions?: ConversationReadPosition[];
+    // (undocumented)
+    status: ConversationStatus;
+    subject: string | null;
+    // (undocumented)
+    tenantId: string | null;
+    // (undocumented)
+    topic: string | null;
+    // (undocumented)
+    updatedAt: string;
+    // (undocumented)
+    viewer: ConversationViewer;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationActor" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationActor {
+    // (undocumented)
+    type: 'user' | 'api_key' | (string & {});
+    userId?: string;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationList" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface ConversationList {
+    // (undocumented)
+    paging: ConversationsPaging;
+    // (undocumented)
+    results: Conversation[];
+}
+
+// Warning: (ae-missing-release-tag) "ConversationMessage" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface ConversationMessage {
+    content: ConversationMessageContent | null;
+    // (undocumented)
+    createdAt: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    redactedAt: string | null;
+    // (undocumented)
+    sender: {
+        type: 'user' | (string & {});
+        userId: string;
+        role: string;
+        displayName: string | null;
+    };
+    seq: number;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationMessageContent" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface ConversationMessageContent {
+    // (undocumented)
+    text: string;
+    // (undocumented)
+    type: 'text' | (string & {});
+}
+
+// Warning: (ae-missing-release-tag) "ConversationMessageList" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface ConversationMessageList {
+    // (undocumented)
+    paging: ConversationsPaging;
+    // (undocumented)
+    results: ConversationMessage[];
+}
+
+// Warning: (ae-missing-release-tag) "ConversationNote" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationNote {
+    // (undocumented)
+    author: {
+        userId: string;
+        role: string;
+        displayName: string | null;
+    };
+    // (undocumented)
+    content: ConversationMessageContent;
+    // (undocumented)
+    createdAt: string;
+    // (undocumented)
+    id: string;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationNoteList" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationNoteList {
+    // (undocumented)
+    paging: ConversationsPaging;
+    // (undocumented)
+    results: ConversationNote[];
+}
+
+// Warning: (ae-missing-release-tag) "ConversationParticipant" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface ConversationParticipant {
+    // (undocumented)
+    displayName: string | null;
+    // (undocumented)
+    joinedAt: string;
+    // (undocumented)
+    role: string;
+    // (undocumented)
+    type: 'user' | (string & {});
+    // (undocumented)
+    userId: string;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationPendingMessage" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationPendingMessage {
+    // (undocumented)
+    content: ConversationMessageContent;
+    // (undocumented)
+    idempotencyKey: string;
+    // (undocumented)
+    status: 'sending' | 'failed';
+}
+
+// Warning: (ae-missing-release-tag) "ConversationReadPosition" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationReadPosition {
+    // (undocumented)
+    readSeq: number;
+    // (undocumented)
+    userId: string;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationsChange" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export type ConversationsChange =
+/** A conversation was fetched or changed. */
+    {
+    type: 'conversation';
+    conversation: Conversation;
+}
+/** The messages held for a conversation changed: confirmed messages by `seq`, then pending sends. */
+| {
+    type: 'messages';
+    conversationId: string;
+    messages: ConversationMessage[];
+    pending: ConversationPendingMessage[];
+}
+/** The team notes held for a conversation changed, newest first. Staff only. */
+| {
+    type: 'notes';
+    conversationId: string;
+    notes: ConversationNote[];
+}
+/** Someone read a conversation up to `readSeq`. */
+| {
+    type: 'read';
+    conversationId: string;
+    userId: string;
+    readSeq: number;
+}
+/** The real-time connection opened or closed. While closed, courier-js polls. */
+| {
+    type: 'connection';
+    connected: boolean;
+}
+/**
+* The JWT expired, so real-time and polling have stopped. Sign in again with a fresh JWT
+* (`Courier.shared.signIn`) and call `conversations.connect()` on the new client.
+*/
+| {
+    type: 'token_expired';
+};
+
+// Warning: (ae-missing-release-tag) "ConversationsClient" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export class ConversationsClient extends Client {
+    // Warning: (ae-forgotten-export) The symbol "CourierInboxSocket" needs to be exported by the entry point index.d.ts
+    constructor(options: CourierClientOptions, socket: CourierInboxSocket);
+    addListener(listener: (change: ConversationsChange) => void): () => void;
+    addNote(conversationId: string, props: {
+        text: string;
+        idempotencyKey?: string;
+    }): Promise<ConversationNote>;
+    assign(conversationId: string, assigneeId: string | null, props?: {
+        expectedAssigneeId?: string | null;
+    }): Promise<Conversation>;
+    connect(): Promise<void>;
+    createConversation(props: {
+        topic: string;
+        text: string;
+        subject?: string;
+        idempotencyKey?: string;
+    }): Promise<Conversation>;
+    disconnect(): void;
+    getConversation(conversationId: string): Promise<Conversation>;
+    getConversations(props?: {
+        status?: ConversationStatus;
+        awaitingReply?: boolean;
+        done?: boolean;
+        assignee?: string;
+        limit?: number;
+        cursor?: string;
+    }): Promise<ConversationList>;
+    getMessages(conversationId: string, props?: {
+        after?: number;
+        before?: number;
+        limit?: number;
+    }): Promise<ConversationMessageList>;
+    getNotes(conversationId: string, props?: {
+        cursor?: string;
+        limit?: number;
+    }): Promise<ConversationNoteList>;
+    getUnreadCount(): Promise<number>;
+    markRead(conversationId: string, seq: number): Promise<void>;
+    sendMessage(conversationId: string, props: {
+        text: string;
+        idempotencyKey?: string;
+    }): Promise<ConversationMessage>;
+    setDone(conversationId: string, done: boolean): Promise<Conversation>;
+    sync(): Promise<void>;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationsPaging" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface ConversationsPaging {
+    // (undocumented)
+    cursor: string | null;
+    // (undocumented)
+    hasMore: boolean;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationStatus" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export type ConversationStatus = 'open' | 'closed' | (string & {});
+
+// Warning: (ae-missing-release-tag) "ConversationViewer" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationViewer {
+    canWrite: boolean;
+    // (undocumented)
+    readSeq: number;
+    responder: boolean;
+    // (undocumented)
+    role: string;
+    // (undocumented)
+    unreadCount: number;
+}
+
 // Warning: (ae-missing-release-tag) "Courier" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public
@@ -161,6 +452,8 @@ export class CourierClient extends Client {
     constructor(props: CourierProps);
     // (undocumented)
     readonly brands: BrandClient;
+    // (undocumented)
+    readonly conversations: ConversationsClient;
     // (undocumented)
     readonly inbox: InboxClient;
     // (undocumented)
@@ -373,6 +666,19 @@ export interface CourierProps {
     userId: string;
 }
 
+// Warning: (ae-missing-release-tag) "CourierRequestError" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export class CourierRequestError extends Error {
+    constructor(code: number, message: string, type?: string | undefined,
+    field?: string | undefined);
+    // (undocumented)
+    code: number;
+    field?: string | undefined;
+    // (undocumented)
+    type?: string | undefined;
+}
+
 // Warning: (ae-missing-release-tag) "CourierToken" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public (undocumented)
@@ -547,8 +853,6 @@ export class InboxClient extends Client {
         messageId: string;
     }): Promise<void>;
     readAll(): Promise<void>;
-    // Warning: (ae-forgotten-export) The symbol "CourierInboxSocket" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly socket: CourierInboxSocket;
     unarchive(props: {
@@ -679,6 +983,16 @@ export class PreferenceClient extends Client {
         customRouting: CourierUserPreferencesChannel[];
         digestSchedule?: string;
     }): Promise<CourierUserPreferencesTopic>;
+}
+
+// Warning: (ae-missing-release-tag) "ProductEventEnvelope" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ProductEventEnvelope {
+    // (undocumented)
+    data?: Record<string, unknown>;
+    // (undocumented)
+    type: string;
 }
 
 // Warning: (ae-internal-missing-underscore) The name "RecipientPreference" should be prefixed with an underscore because the declaration is marked as @internal

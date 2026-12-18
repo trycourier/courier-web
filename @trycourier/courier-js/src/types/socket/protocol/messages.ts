@@ -117,6 +117,15 @@ export interface InboxMessageEventEnvelope {
   data?: InboxMessage;
 }
 
+/**
+ * A generic `{type, data}` event another product sends over the Inbox socket (IWP v1 only).
+ * `type` is namespaced, e.g. `conversation:updated`. Unknown types should be ignored.
+ */
+export interface ProductEventEnvelope {
+  type: string;
+  data?: Record<string, unknown>;
+}
+
 /** Message sent by the server to indicate that the client should reconnect. */
 export interface ReconnectMessage {
   /** Event type indicating a reconnection. */
@@ -158,6 +167,7 @@ export interface ConfigResponseEnvelope {
 export type ServerMessage =
   | ConfigResponseEnvelope
   | InboxMessageEventEnvelope
+  | ProductEventEnvelope
   | ReconnectMessage
   | ServerActionEnvelope
   | ServerResponseEnvelope;
