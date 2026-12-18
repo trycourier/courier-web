@@ -36,17 +36,24 @@ const scopedStyles = new Map<string, { el: HTMLStyleElement; users: number }>();
  * Get (or create) the `<style>` for one component in one theme scope. Each call
  * must be paired with `releaseScopedStyle`; the tag is removed when its last
  * user lets go, so mounting and unmounting doesn't pile up styles.
+ *
+ * Leave out `css` to hold the tag in place without writing to it, for example
+ * on behalf of children that come and go. A component that passes `css` keeps
+ * the tag's content current.
  */
-export function acquireScopedStyle(component: string, scope: string, css: string): HTMLStyleElement {
+export function acquireScopedStyle(component: string, scope: string, css?: string): HTMLStyleElement {
   const key = `${component}:${scope}`;
   let entry = scopedStyles.get(key);
   if (!entry) {
     const el = document.createElement('style');
     el.setAttribute(`data-${component}`, '');
     el.setAttribute(THEME_SCOPE_ATTRIBUTE, scope);
-    el.textContent = css;
     entry = { el, users: 0 };
     scopedStyles.set(key, entry);
+  }
+  // A held tag can miss theme changes while no component is using it.
+  if (css !== undefined && entry.el.textContent !== css) {
+    entry.el.textContent = css;
   }
   if (!entry.el.isConnected) {
     document.head.appendChild(entry.el);

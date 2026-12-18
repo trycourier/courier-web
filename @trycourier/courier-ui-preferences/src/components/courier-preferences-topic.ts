@@ -9,8 +9,6 @@ import { CourierDigestSchedule } from "./courier-digest-schedule";
 import { CourierChannelRouting } from "./courier-channel-routing";
 import { isInstantSchedule } from "../utils/format-digest";
 
-const STYLE_ID = 'courier-preferences-topic';
-
 function getStyles(theme: CourierPreferencesTheme, scope: string): string {
   const host = scopedTag(CourierPreferencesTopic.id, scope);
   const t = theme.topic;
@@ -180,14 +178,14 @@ export class CourierPreferencesTopic extends CourierBaseElement {
     this._releaseStyle();
     this._themeScope = getThemeScope(this._themeManager);
     this.setAttribute(THEME_SCOPE_ATTRIBUTE, this._themeScope);
-    this._styleEl = acquireScopedStyle(STYLE_ID, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
+    this._styleEl = acquireScopedStyle(CourierPreferencesTopic.id, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
     this._themeSubscription = this._themeManager.subscribe(() => this._refreshTheme());
     this._refreshTheme();
   }
 
   private _releaseStyle() {
     if (this._styleEl && this._themeScope) {
-      releaseScopedStyle(STYLE_ID, this._themeScope);
+      releaseScopedStyle(CourierPreferencesTopic.id, this._themeScope);
     }
     this._styleEl = undefined;
   }
