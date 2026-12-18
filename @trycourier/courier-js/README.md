@@ -57,7 +57,7 @@ Mint the token against the same region: your backend calls `https://api.eu.couri
 | userId   | string  | Yes      | The user ID to authenticate and fetch messages for. |
 | jwt      | string  | Yes      | The JWT access token minted for the user. |
 | tenantId | string  | No       | Scope messages to a specific tenant. |
-| showLogs | boolean | No       | Enable debugging console logs. Defaults to `true` in development. |
+| showLogs | boolean | No       | Enable debugging console logs. Defaults to `false`. |
 
 ## Authentication
 
@@ -84,7 +84,7 @@ curl --request POST \
 
 ```ts
 await courierClient.inbox.getMessages();
-await courierClient.inbox.getArchivedMessages();
+await courierClient.inbox.getMessages({ filter: { archived: true } });
 await courierClient.inbox.read({ messageId });
 await courierClient.inbox.unread({ messageId });
 await courierClient.inbox.archive({ messageId });
@@ -109,11 +109,11 @@ await courierClient.preferences.putUserPreferenceTopic({
 await courierClient.brands.getBrand({ brandId: "YF1..." });
 ```
 
-**Lists** — subscribe and unsubscribe users:
+**Lists** — subscribe and unsubscribe users. `clientKey` is still required, although it's marked deprecated:
 
 ```ts
-await courierClient.lists.putSubscription({ listId: "your_list_id" });
-await courierClient.lists.deleteSubscription({ listId: "your_list_id" });
+await courierClient.lists.putSubscription({ listId: "your_list_id", clientKey: "YOUR_CLIENT_KEY" });
+await courierClient.lists.deleteSubscription({ listId: "your_list_id", clientKey: "YOUR_CLIENT_KEY" });
 ```
 
 ## Documentation
