@@ -2,6 +2,17 @@
 
 How the Courier UI kit looks and behaves, and the decisions the code doesn't make obvious. It covers the published UI packages: `courier-ui-core`, `courier-ui-inbox`, `courier-ui-toast`, `courier-ui-preferences`, and the React, Vue and Angular wrappers around them. Check new UI against it. The `designer/` app has its own UI stack and isn't covered here.
 
+## Principles
+
+These hold for all Courier UI SDKs, web and mobile. Every rule below follows from them, and where a rule is unclear, they decide.
+
+1. **Good by default.** With no theme, every component looks finished in light and dark mode.
+2. **Vanilla.** Black, white and gray with one blue accent, and the host page's font. No brand voice of our own.
+3. **Out of the way.** Styles never leak onto the host page, and host CSS can still override ours. Quiet buttons sit on the host's background instead of painting their own.
+4. **Customizable all the way.** The integrator's theme beats our defaults and the styling a message arrives with. When a theme isn't enough, the integrator can replace the part.
+
+A change that adds opinionated styling, or takes away a way to override, works against these.
+
 Sections 1 to 5 are the rules. Where `main` doesn't follow one yet, section 6 says so. For the steps to change a themable style, test it and ship it, use the [update-component-theme](.agents/skills/update-component-theme/SKILL.md) skill.
 
 ## 1. Tokens
@@ -182,6 +193,7 @@ The code on `main` doesn't follow every rule above yet. Don't copy these pattern
 - The preferences empty-state button hard-codes `mode: 'system'`, so its variant defaults follow the OS instead of the component's mode.
 - The preferences theme's `title` font isn't applied. The header title is styled inline at 20px, weight 600.
 - Preferences doesn't surface a reload or save that fails while sections are on screen. A failed save quietly reverts the control. A failed inbox page load is only logged.
+- Preferences has no factories, so an integrator can't replace its states or parts.
 - `setLoading(true)` on preferences replaces sections already on screen with the skeleton.
 - Toast: changing auto-dismiss or its timeout after mount doesn't restyle. The dismiss button keeps its old visibility rule, and the bar keeps its old duration.
 
