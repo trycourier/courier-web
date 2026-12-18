@@ -7,7 +7,7 @@ How the Courier UI kit looks and behaves, and the decisions the code doesn't mak
 These hold for all Courier UI SDKs, web and mobile. Every rule below follows from them, and where a rule is unclear, they decide.
 
 1. **Good by default.** With no theme, every component looks finished in light and dark mode.
-2. **Vanilla.** Black, white and gray with one blue accent, and the host page's font. No brand voice of our own.
+2. **Vanilla.** No brand voice of our own. On mobile, vanilla means the platform's default look, because iOS and Android ship their own UI kits. The web has no platform look to match, so here it means black, white and gray with one blue accent, and the host page's font.
 3. **Out of the way.** Styles never leak onto the host page, and host CSS can still override ours. Quiet buttons sit on the host's background instead of painting their own.
 4. **Customizable all the way.** The integrator's theme beats our defaults and the styling a message arrives with. When a theme isn't enough, the integrator can replace the part.
 
