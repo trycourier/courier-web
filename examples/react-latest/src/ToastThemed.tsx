@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { CourierToast, useCourier, type CourierToastTheme } from '@trycourier/courier-react';
 import ToastIcon from './toast-icon.svg?raw';
 
@@ -30,46 +30,36 @@ const themedToast: CourierToastTheme = {
   },
 };
 
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
+
 export default function ToastThemed() {
   const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }, []);
+  const navigate = useNavigate();
 
   const showToast = () => {
     courier.toast.addMessage({
-      messageId: 'themed-1',
-      title: '📸 New photos from Fred L.',
-      body: 'Fred shared 4 photos.',
+      messageId: `themed-${nextId++}`,
+      title: 'New photos from Fred L.',
+      body: 'Fred shared 4 photos with you.',
       actions: [
-        { content: 'See more' },
-        { content: 'Mark read' },
+        { content: 'View inbox', href: '/examples/inbox' },
+        { content: 'Dismiss' },
       ],
     });
   };
 
   return (
-    <div
-      style={{
-        margin: 0,
-        minHeight: '100vh',
-        padding: 40,
-        boxSizing: 'border-box',
-        background: 'white',
-        fontFamily:
-          "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
-      }}
-    >
-      <button type="button" onClick={showToast}>
-        Show themed toast
-      </button>
-      <CourierToast lightTheme={themedToast} />
-    </div>
+    <>
+      <button type="button" onClick={showToast}>Show a themed toast</button>
+      <CourierToast
+        lightTheme={themedToast}
+        mode="light"
+        onToastItemActionClick={({ message, action }) => {
+          if (action.href) navigate(action.href);
+          else courier.toast.removeMessage(message);
+        }}
+      />
+    </>
   );
 }
-
-

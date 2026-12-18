@@ -1,6 +1,6 @@
 ---
 name: run-example-app
-description: Run one of the example apps' dev servers (the "🚀 Run Example App" launch config). Use when asked to start, run, preview, or manually test an example app (web-js, vue, next-latest, next-12, react-latest, react-17, designer), e.g. to see an inbox/toast/preferences change working in a browser.
+description: Run one of the example apps' dev servers (the "🚀 Run Example App" launch config). Use when asked to start, run, preview, or manually test an example app (web-js, vue, angular, next-latest, react-latest, react-17, designer), e.g. to see an inbox/toast/preferences change working in a browser.
 ---
 
 # Run an example app
@@ -12,10 +12,9 @@ The repo ships runnable example apps under `examples/*` (plus `designer`) that e
 | Workspace      | Stack                                  | Notes |
 | -------------- | -------------------------------------- | ----- |
 | `web-js`       | Vanilla JS + Vite, Web Components       | Many sub-examples under `examples/web-js/examples/*.html` |
-| `vue`          | Vue 3 + Vite, Web Components            | Embeds `<courier-inbox>` as a custom element |
-| `angular`      | Angular + Vite (Analog), Web Components | Embeds `<courier-inbox>` via `CUSTOM_ELEMENTS_SCHEMA` |
-| `next-latest`  | Next.js (latest) + React SDK            | |
-| `next-12`      | Next.js 12 + React SDK                  | |
+| `vue`          | Vue 3 + Vite, Vue SDK                   | Same pages as `react-latest` |
+| `angular`      | Angular + Vite (Analog), Angular SDK    | Same pages as `react-latest` |
+| `next-latest`  | Next.js 16 App Router + React SDK       | |
 | `react-latest` | React (18+) + React SDK                 | |
 | `react-17`     | React 17 + React 17 SDK                 | |
 | `designer`     | Internal theming/designer app           | |

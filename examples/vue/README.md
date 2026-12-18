@@ -1,56 +1,79 @@
-# Courier + Vue (Web Components)
+# Courier Vue example
 
-A minimal [Vue 3](https://vuejs.org/) + [Vite](https://vite.dev/) app that embeds
-Courier's [Web Components inbox](../../@trycourier/courier-ui-inbox/) — the same
-setup you'd use to drop the inbox into a Vue app.
+Every component in [`@trycourier/courier-vue`](../../@trycourier/courier-vue/) (inbox, popup menu, toast, and preferences) in one Vue 3 and Vite app, built from this repo's SDK source. It has the same pages as the [React example](../react-latest/). Each page shows one feature and links to its source file.
 
-The page simply renders `<courier-inbox>` on its own, mirroring the default
-React example.
+Starting your own app? Install `@trycourier/courier-vue` from npm, and mint tokens on your server.
 
-## How Vue uses the Web Components
+Docs: [Vue SDK reference](https://www.courier.com/docs/sdk-libraries/courier-vue-web) · [Add an inbox](https://www.courier.com/docs/in-app/add-an-inbox?lang=Vue) · [Add toasts](https://www.courier.com/docs/in-app/add-toasts?lang=Vue) · [Add a preference center](https://www.courier.com/docs/in-app/add-a-preference-center?lang=Vue) · [All examples](../README.md)
 
-Two things make the native custom elements work in Vue:
+## Run it
 
-1. The Vite config tells the Vue compiler to treat `courier-*` tags as custom
-   elements (`isCustomElement`), so Vue renders them as-is instead of warning.
-2. Importing `@trycourier/courier-ui-inbox` registers the `<courier-inbox>`
-   element. We grab it with a template `ref` to call its imperative API
-   (`onMessageClick`, etc.).
+From the repo root, install dependencies and build the SDK packages:
 
-## Development
+```bash
+yarn install
+yarn build-packages
+```
 
-From the `courier-web` project root:
+This example reads its `.env` from `examples/web-js`, shared with the web-js and Angular examples. Copy the env file, then add a user ID and a JWT for that user ([get a JWT](#get-a-jwt)):
 
-1. Install dependencies
+```bash
+cp examples/web-js/.env.example examples/web-js/.env
+```
 
-    ```sh
-    yarn install
-    ```
+Start the dev server and open [localhost:5173](http://localhost:5173):
 
-2. (Optional) To show live messages, set credentials in the shared
-   [`examples/web-js/.env`](../web-js) file — this example reads its `.env` from
-   there (via `envDir` in `vite.config.ts`), so the web-component examples share
-   one set of credentials. Without them, the inbox renders its empty / signed-out
-   state — which is the exact UI this example is testing.
+```bash
+yarn workspace vue dev
+```
 
-    ```sh
-    VITE_USER_ID={YOUR_USER_ID}
-    VITE_JWT={YOUR_JWT}
-    ```
+Edits to the app hot-reload. After you change SDK source under `@trycourier/`, restart the dev server. Without a user ID and JWT, every page still renders, with a notice at the top and no messages.
 
-3. Run the example app
+## Get a JWT
 
-    ```sh
-    yarn workspace vue run dev
-    ```
+Copy an API key from your [Courier API keys page](https://app.courier.com/settings/api-keys) and export it:
 
-4. Open [http://localhost:5173](http://localhost:5173) in your browser.
+```bash
+export COURIER_API_KEY=YOUR_COURIER_API_KEY
+```
 
-## What "working" looks like
+Then mint a token for a test user. The scope names the user and what the token can do:
 
-The page header, sidebar, inbox card and footer stay laid out in their grid even
-while the inbox shows its empty state. If you see the layout collapse (everything
-centered/stacked), the global-style leak has regressed.
+```bash
+curl -X POST https://api.courier.com/auth/issue-token \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "scope": "user_id:example-user inbox:read:messages inbox:write:events read:preferences write:preferences",
+    "expires_in": "1 day"
+  }'
+```
 
-> Changes made to `@trycourier` modules are _not_ hot-reloaded. Restart the
-> server to pick up changes.
+Put `example-user` in `VITE_USER_ID` and the returned `token` in `VITE_JWT` in `examples/web-js/.env`, then restart the dev server. The "Not signed in" notice goes away. In your own app, mint tokens on your server, never in the browser.
+
+## Send a test message
+
+Send the user a message on the inbox channel, and it shows up on every inbox page:
+
+```bash
+curl -X POST https://api.courier.com/send \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": {
+      "to": { "user_id": "example-user" },
+      "content": { "title": "Welcome to Courier", "body": "Your inbox is working." },
+      "routing": { "method": "single", "channels": ["inbox"] }
+    }
+  }'
+```
+
+## EU workspaces
+
+Set `VITE_COURIER_REGION=eu` in `examples/web-js/.env`, and mint the token from `https://api.eu.courier.com/auth/issue-token`. A US token won't work against EU hosts.
+
+## Checks
+
+```bash
+yarn workspace vue build
+```

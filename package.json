@@ -43,12 +43,15 @@
     "generate-api-docs": "./scripts/generate-api-docs.sh",
     "test:all": "concurrently -n \"js,inbox,react,react17,vue,toast,prefs\" -c \"blue,green,yellow,cyan,red,magenta,white\" \"yarn workspace @trycourier/courier-js run test\" \"yarn workspace @trycourier/courier-ui-inbox run test\" \"yarn workspace @trycourier/courier-react run test\" \"yarn workspace @trycourier/courier-react-17 run test\" \"yarn workspace @trycourier/courier-vue run test\" \"yarn workspace @trycourier/courier-ui-toast run test\" \"yarn workspace @trycourier/courier-ui-preferences run test\"",
     "verify-esm-exports": "./scripts/verify-esm-exports.mjs",
-    "verify-published": "./scripts/verify-published.mjs"
+    "verify-published": "./scripts/verify-published.mjs",
+    "check-examples": "./scripts/check-examples.sh",
+    "test:examples": "playwright test -c tests/examples"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^0.5.1",
     "@changesets/cli": "^2.31.1",
     "@microsoft/api-extractor": "^7.52.15",
+    "@playwright/test": "1.65.2",
     "@types/node": "20.4.2",
     "cjs-module-lexer": "^1.0.0",
     "concurrently": "8.0.0",

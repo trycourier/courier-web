@@ -1,36 +1,27 @@
-import { Component, OnInit } from '@angular/core';
-import { CourierToastComponent, CourierService } from '@trycourier/courier-angular';
+import { Component, inject } from '@angular/core';
+import { CourierService, CourierToastComponent } from '@trycourier/courier-angular';
+
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
 @Component({
   selector: 'app-toast-basic',
   standalone: true,
   imports: [CourierToastComponent],
   template: `
-    <div
-      style="margin: 0; min-height: 100vh; padding: 40px; box-sizing: border-box; background: white;
-             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;"
-    >
-      <button type="button" (click)="showToast()">Show basic toast</button>
-      <courier-toast></courier-toast>
-    </div>
+    <button type="button" (click)="showToast()">Show a toast</button>
+    <courier-toast />
   `,
 })
-export class ToastBasicComponent implements OnInit {
-  constructor(private courier: CourierService) {}
+export class ToastBasicComponent {
+  private readonly courier = inject(CourierService);
 
-  ngOnInit(): void {
-    this.courier.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }
-
+  // New inbox messages show up as toasts on their own. This adds one by hand.
   showToast(): void {
     this.courier.addToastMessage({
-      messageId: 'basic-1',
-      title: '📸 New photos from Fred L.',
-      body: 'Fred shared 4 photos.',
-      actions: [{ content: 'See more' }, { content: 'Mark read' }],
+      messageId: `basic-${nextId++}`,
+      title: 'New photos from Fred L.',
+      body: 'Fred shared 4 photos with you.',
     });
   }
 }

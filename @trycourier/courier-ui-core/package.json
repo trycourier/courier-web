@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-ui-core",
-  "version": "2.5.4",
+  "version": "2.5.5",
   "description": "The core UI kit for Courier Web Components",
   "exports": {
     ".": {
@@ -34,8 +34,11 @@
   "author": "Courier",
   "license": "MIT",
   "repository": {
-    "url": "https://github.com/trycourier/courier-web"
+    "type": "git",
+    "url": "git+https://github.com/trycourier/courier-web.git",
+    "directory": "@trycourier/courier-ui-core"
   },
+  "bugs": "https://github.com/trycourier/courier-web/issues",
   "homepage": "https://www.courier.com",
   "files": [
     "dist"

@@ -4,78 +4,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Inbox: Custom header · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-
-  <courier-inbox id="inbox"></courier-inbox>
+  <main class="demo">
+    <courier-inbox id="inbox"></courier-inbox>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
+    import '@trycourier/courier-ui-inbox';
 
-    // Reference the courier-inbox element
     const inbox = document.getElementById('inbox');
 
-    // Remove the header
-    inbox.removeHeader();
-
-    // Set a custom header
-    inbox.setHeader((props) => {
-      const headerDiv = document.createElement('div');
-      headerDiv.style.background = 'red';
-      headerDiv.style.fontSize = '20px';
-      headerDiv.style.color = 'white';
-      headerDiv.style.padding = '20px';
-      headerDiv.style.width = '100%';
-      headerDiv.style.fontFamily = 'monospace';
-
-      // Find selected feed and tab
-      const selectedFeed = props.feeds.find(feed => feed.isSelected);
-      const selectedTab = selectedFeed?.tabs.find(tab => tab.isSelected);
-
-      // Prepare summary for header
-      let feedPart = selectedFeed ? `${selectedFeed.feedId}` : 'No Feed Selected';
-      let tabPart = selectedTab ? `${selectedTab.datasetId}` : 'No Tab Selected';
-      let unreadPart = typeof selectedTab?.unreadCount === 'number' ? `Unread: ${selectedTab.unreadCount}` : '';
-
-      headerDiv.textContent = `${feedPart} / ${tabPart} ${unreadPart && '- ' + unreadPart}`;
-
-      return headerDiv;
-    });
-
-    // Set the feeds
     inbox.setFeeds([
-      {
-        feedId: 'inbox',
-        title: 'Inbox',
-        tabs: [
-          { datasetId: 'inbox', title: 'Inbox', filter: {} }
-        ]
-      },
-      {
-        feedId: 'archive',
-        title: 'Archive',
-        tabs: [
-          { datasetId: 'archive_1', title: 'Archive 1', filter: { archived: true } },
-          { datasetId: 'archive_2', title: 'Archive 2', filter: { archived: true } }
-        ]
-      }
+      { feedId: 'inbox', title: 'Inbox', tabs: [{ datasetId: 'inbox', title: 'Inbox', filter: {} }] },
+      { feedId: 'archive', title: 'Archive', tabs: [{ datasetId: 'archive', title: 'Archive', filter: { archived: true } }] },
     ]);
 
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
+    // Your header gets every feed, with its tabs, unread counts, and which one is
+    // selected. It's rebuilt whenever those change.
+    inbox.setHeader((props) => {
+      const header = document.createElement('div');
+      Object.assign(header.style, {
+        display: 'flex',
+        gap: '4px',
+        padding: '12px',
+        borderBottom: '1px solid rgb(127 127 127 / 0.25)',
+      });
+
+      for (const feed of props?.feeds ?? []) {
+        const unread = feed.tabs.reduce((sum, tab) => sum + tab.unreadCount, 0);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = unread > 0 ? `${feed.title} (${unread})` : feed.title;
+        button.setAttribute('aria-pressed', String(feed.isSelected));
+        Object.assign(button.style, {
+          padding: '6px 12px',
+          border: '0',
+          borderRadius: '6px',
+          background: feed.isSelected ? 'rgb(99 102 241 / 0.15)' : 'transparent',
+          color: 'inherit',
+          font: 'inherit',
+          fontSize: '14px',
+          fontWeight: feed.isSelected ? '600' : '400',
+          cursor: 'pointer',
+        });
+        button.addEventListener('click', () => inbox.selectFeed(feed.feedId));
+        header.append(button);
+      }
+
+      return header;
     });
-
-    // Select the feed and tab
-    inbox.selectFeed('archive');
-    inbox.selectTab('archive_2');
-
   </script>
-
 </body>
 
 </html>

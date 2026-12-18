@@ -1,28 +1,13 @@
-import { Component, OnInit } from '@angular/core';
-import { CourierPreferencesComponent, CourierService } from '@trycourier/courier-angular';
+import { Component } from '@angular/core';
+import { CourierPreferencesComponent } from '@trycourier/courier-angular';
 
 @Component({
   selector: 'app-preferences-default',
   standalone: true,
   imports: [CourierPreferencesComponent],
   template: `
-    <div
-      style="margin: 0; min-height: 100vh; background: #F5F5F5;
-             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;"
-    >
-      <div style="padding: 40px 16px;">
-        <courier-preferences></courier-preferences>
-      </div>
-    </div>
+    <!-- Shows the topics and channels set up in your workspace's preferences. -->
+    <courier-preferences />
   `,
 })
-export class PreferencesDefaultComponent implements OnInit {
-  constructor(private courier: CourierService) {}
-
-  ngOnInit(): void {
-    this.courier.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }
-}
+export class PreferencesDefaultComponent {}

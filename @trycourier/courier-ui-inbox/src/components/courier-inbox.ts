@@ -535,6 +535,11 @@ export class CourierInbox extends CourierBaseElement {
       return;
     }
 
+    // Nothing to load before sign-in. Signing in loads every tab, this one included.
+    if (!Courier.shared.client?.options.userId) {
+      return;
+    }
+
     // Load data for the tab
     await CourierInboxDatastore.shared.load({
       canUseCache: true,
@@ -590,7 +595,14 @@ export class CourierInbox extends CourierBaseElement {
 
     // Update components
     this._header?.tabs?.setSelectedTab(tabId);
-    this.reloadListForTab();
+    this.reloadListForTab().catch((err) => {
+      // Loading the tab can fail (e.g. network). Show the list's error state, unless
+      // the user has moved on to another tab, instead of leaving the skeleton up.
+      Courier.shared.client?.options.logger?.error?.('Inbox failed to load tab', err);
+      if (this._currentTabId === tabId) {
+        this._list?.setError(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
   }
 
   /**

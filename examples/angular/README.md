@@ -1,91 +1,86 @@
-# Courier + Angular (native Angular SDK)
+# Courier Angular example
 
-An [Angular 19](https://angular.dev/) + [Vite](https://vite.dev/) showcase
-(via [`@analogjs/vite-plugin-angular`](https://analogjs.org/docs/packages/vite-plugin-angular/overview))
-built on the native Angular SDK [`@trycourier/courier-angular`](../../@trycourier/courier-angular/).
+Every component in [`@trycourier/courier-angular`](../../@trycourier/courier-angular/) (inbox, popup menu, toast, and preferences) in one Angular 19 app, served by Vite through [Analog's Angular plugin](https://analogjs.org/docs/packages/vite-plugin-angular/overview) and built from this repo's SDK source. It has the same pages as the [React example](../react-latest/). Each page shows one feature and links to its source file.
 
-It ports the full Courier example showcase — the same set of demo routes as the
-[`react-latest`](../react-latest/) and [`vue`](../vue/) examples — to Angular:
-inbox, popup menu, custom feeds/tabs, theming, custom renderers (header, list
-item, states, markdown), toast (basic / themed / custom), service-only usage,
-and preferences (default / styled).
+Starting your own app? Install `@trycourier/courier-angular` from npm, and mint tokens on your server.
 
-## How Angular uses the SDK
+Docs: [Angular SDK reference](https://www.courier.com/docs/sdk-libraries/courier-angular-web) · [Add an inbox](https://www.courier.com/docs/in-app/add-an-inbox?lang=Angular) · [Add toasts](https://www.courier.com/docs/in-app/add-toasts?lang=Angular) · [Add a preference center](https://www.courier.com/docs/in-app/add-a-preference-center?lang=Angular) · [All examples](../README.md)
 
-`@trycourier/courier-angular` exposes standalone components whose host element
-**is** the underlying Courier custom element:
+## Run it
 
-- `CourierInboxComponent` (`<courier-inbox>`), `CourierInboxPopupMenuComponent`
-  (`<courier-inbox-popup-menu>`), `CourierToastComponent` (`<courier-toast>`),
-  `CourierPreferencesComponent` (`<courier-preferences>`).
-- Inputs are camelCase (`[lightTheme]`, `[feeds]`, `[height]`, …), outputs are
-  events (`(messageClick)`, `(toastItemClick)`, …).
-- Custom render slots are provided as named `<ng-template>` children
-  (`#header`, `#listItem`, `#emptyState`, `#toastItem`, …); the implicit context
-  is the factory props (`let-props`).
-- `CourierService` (injectable) provides auth/inbox/toast state as RxJS
-  observables (`auth$`, `inbox$`, `toast$`) plus imperative actions
-  (`signIn`, `load`, `registerFeeds`, `getUserPreferences`, …).
+From the repo root, install dependencies and build the SDK packages:
 
-Each demo page under `src/app/pages/` is a standalone component; routes live in
-`src/app/routes.ts`.
-
-## How this example consumes `@trycourier/courier-angular`
-
-Unlike the React/Vue showcases (whose SDKs are plain TypeScript aliased to
-`/src`), `courier-angular` is *Angular* source. Analog's compiler deliberately
-skips transforming `@trycourier/*` (see `transformFilter` in `vite.config.ts`),
-so we cannot alias it to `/src` — its decorators would never be compiled.
-
-Instead we consume the **built** package: `ng-packagr` emits a partial-Ivy
-fesm2022 bundle, which Angular's linker (run by Analog) recompiles at dev/build
-time. `vite.config.ts` aliases `@trycourier/courier-angular` to its `dist/` so
-Vite always picks up the freshly built output, and `optimizeDeps.exclude`s it so
-esbuild does not pre-bundle the partial-Ivy code. Its plain-TS peer packages
-(`courier-ui-inbox|toast|preferences`, `courier-js`, `courier-ui-core`) are
-aliased to `/src` exactly like the Vue example.
-
-**You must build the SDK before running this example** (or after changing it):
-
-```sh
-yarn workspace @trycourier/courier-angular run build
+```bash
+yarn install
+yarn build-packages
 ```
 
-## Development
+This example reads its `.env` from `examples/web-js`, shared with the web-js and Vue examples. Copy the env file, then add a user ID and a JWT for that user ([get a JWT](#get-a-jwt)):
 
-From the `courier-web` project root:
+```bash
+cp examples/web-js/.env.example examples/web-js/.env
+```
 
-1. Install dependencies
+Start the dev server and open [localhost:5173](http://localhost:5173):
 
-    ```sh
-    yarn install
-    ```
+```bash
+yarn workspace angular dev
+```
 
-2. Build the Angular SDK (see above):
+Edits to the app hot-reload. After you change the web component packages under `@trycourier/`, restart the dev server. This app uses the built `@trycourier/courier-angular`, so after you change that package, run `yarn build-packages` again. Without a user ID and JWT, every page still renders, with a notice at the top and no messages.
 
-    ```sh
-    yarn workspace @trycourier/courier-angular run build
-    ```
+## How the Angular SDK works
 
-3. (Optional) To show live messages, set credentials in the shared
-   [`examples/web-js/.env`](../web-js) file — this example reads its `.env` from
-   there (via `envDir` in `vite.config.ts`), so the web-component examples share
-   one set of credentials. Without them, the inbox renders its empty /
-   signed-out state.
+- Each component's host element is the Courier web component itself (`<courier-inbox>`, `<courier-toast>`, and so on), so `@ViewChild(..., { read: ElementRef })` gives you its methods.
+- Custom renders are `<ng-template>` children named `#header`, `#listItem`, `#menuButton`, `#toastItem`, and so on. `let-props` holds what the template gets.
+- `CourierService` signs users in, exposes `auth$`, `inbox$`, and `toast$`, and has the same actions as the React and Vue hooks.
 
-    ```sh
-    VITE_USER_ID={YOUR_USER_ID}
-    VITE_JWT={YOUR_JWT}
-    ```
+## Get a JWT
 
-4. Run the example app
+Copy an API key from your [Courier API keys page](https://app.courier.com/settings/api-keys) and export it:
 
-    ```sh
-    yarn workspace angular run dev
-    ```
+```bash
+export COURIER_API_KEY=YOUR_COURIER_API_KEY
+```
 
-5. Open the printed `http://localhost:<port>` in your browser. Start at `/` for
-   the default inbox, or `/examples` for the full demo index.
+Then mint a token for a test user. The scope names the user and what the token can do:
 
-> Changes made to `@trycourier` modules are _not_ hot-reloaded. Restart the
-> server (and rebuild `courier-angular` if you changed it) to pick up changes.
+```bash
+curl -X POST https://api.courier.com/auth/issue-token \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "scope": "user_id:example-user inbox:read:messages inbox:write:events read:preferences write:preferences",
+    "expires_in": "1 day"
+  }'
+```
+
+Put `example-user` in `VITE_USER_ID` and the returned `token` in `VITE_JWT` in `examples/web-js/.env`, then restart the dev server. The "Not signed in" notice goes away. In your own app, mint tokens on your server, never in the browser.
+
+## Send a test message
+
+Send the user a message on the inbox channel, and it shows up on every inbox page:
+
+```bash
+curl -X POST https://api.courier.com/send \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": {
+      "to": { "user_id": "example-user" },
+      "content": { "title": "Welcome to Courier", "body": "Your inbox is working." },
+      "routing": { "method": "single", "channels": ["inbox"] }
+    }
+  }'
+```
+
+## EU workspaces
+
+Set `VITE_COURIER_REGION=eu` in `examples/web-js/.env`, and mint the token from `https://api.eu.courier.com/auth/issue-token`. A US token won't work against EU hosts.
+
+## Checks
+
+```bash
+yarn workspace angular build
+yarn workspace angular typecheck
+```

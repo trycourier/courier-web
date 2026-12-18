@@ -1,7 +1,7 @@
 {
   "name": "@trycourier/courier-js",
   "version": "3.7.3",
-  "description": "A browser-safe API wrapper",
+  "description": "Browser API client for Courier in-app notifications: inbox messages, user preferences, and real-time updates. Powers Courier's React, Vue, Angular, and Web Components SDKs.",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -26,17 +26,24 @@
   },
   "keywords": [
     "courier",
-    "api",
-    "wrapper",
     "typescript",
-    "browser"
+    "browser",
+    "api-client",
+    "notifications",
+    "in-app-notifications",
+    "notification-inbox",
+    "notification-preferences",
+    "websocket"
   ],
   "author": "Courier",
   "license": "MIT",
   "repository": {
-    "url": "https://github.com/trycourier/courier-web"
+    "type": "git",
+    "url": "git+https://github.com/trycourier/courier-web.git",
+    "directory": "@trycourier/courier-js"
   },
-  "homepage": "https://www.courier.com",
+  "bugs": "https://github.com/trycourier/courier-web/issues",
+  "homepage": "https://www.courier.com/docs/sdk-libraries/courier-js-web",
   "files": [
     "dist"
   ],

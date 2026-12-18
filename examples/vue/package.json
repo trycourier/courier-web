@@ -8,12 +8,10 @@
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "Vue + Courier (native Vue SDK) example",
+  "description": "Courier Vue SDK examples",
   "dependencies": {
     "@trycourier/courier-vue": "file:../../@trycourier/courier-vue",
+    "dompurify": "^3.5.1",
     "marked": "^15.0.0",
     "vue": "^3.5.13",
     "vue-router": "^4.4.5"

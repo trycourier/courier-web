@@ -1,21 +1,11 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { CourierInboxPopupMenu, useCourier } from '@trycourier/courier-vue';
-
-const courier = useCourier();
-
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-    showLogs: false,
-  });
-});
+import { CourierInboxPopupMenu } from '@trycourier/courier-vue';
 </script>
 
 <template>
-  <div :style="{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '100px' }">
-    <!-- popupAlignment: 'top-right' | 'top-left' | 'top-center' | 'bottom-right' | 'bottom-left' | 'bottom-center' | 'center-right' | 'center-left' | 'center-center' -->
+  <div :style="{ display: 'flex', justifyContent: 'center', padding: '24px 0 480px' }">
+    <!-- popup-alignment: top-, center-, or bottom- followed by left, center, or right.
+         top and right offset the popup from its button. -->
     <CourierInboxPopupMenu
       popup-alignment="top-right"
       popup-width="340px"

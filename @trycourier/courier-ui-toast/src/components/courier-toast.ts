@@ -229,7 +229,9 @@ export class CourierToast extends CourierBaseElement {
    * @param message - the {@link @trycourier/courier-js#InboxMessage} for which toast items should be dismissed
    */
   private dismissToastForMessage(message: InboxMessage) {
-    this.childNodes.forEach(node => {
+    // Elements only: frameworks can leave comment nodes in here (Angular's
+    // <ng-content> does). Copy the list first, since removing items changes it.
+    Array.from(this.children).forEach(node => {
       const nodeMessageId = (node as HTMLElement).dataset.courierMessageId;
 
       if (nodeMessageId !== message.messageId) {

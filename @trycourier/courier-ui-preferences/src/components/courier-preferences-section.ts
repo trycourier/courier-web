@@ -1,27 +1,29 @@
-import { CourierBaseElement, registerElement, injectGlobalStyle } from "@trycourier/courier-ui-core";
+import { CourierBaseElement, registerElement } from "@trycourier/courier-ui-core";
 import { CourierUserPreferencesChannel, CourierUserPreferencesStatus } from "@trycourier/courier-js";
 import { CourierPreferencesTheme, DEFAULT_PREFERENCES_PRIMARY_COLOR } from "../types/courier-preferences-theme";
 import { CourierPreferencesThemeManager, CourierPreferencesThemeSubscription } from "../types/courier-preferences-theme-manager";
+import { THEME_SCOPE_ATTRIBUTE, acquireScopedStyle, getThemeScope, releaseScopedStyle, scopedTag } from "../utils/theme-scope";
 import { PreferencesSection } from "../types/preferences";
 import { CourierPreferencesTopic } from "./courier-preferences-topic";
 
 const STYLE_ID = 'courier-preferences-section';
 
-function getStyles(theme: CourierPreferencesTheme): string {
+function getStyles(theme: CourierPreferencesTheme, scope: string): string {
+  const host = scopedTag(CourierPreferencesSection.id, scope);
   const s = theme.section;
   return `
-    courier-preferences-section .courier-pref-section {
+    ${host} .courier-pref-section {
       display: flex;
       flex-direction: column;
       gap: 16px;
       background: ${s?.backgroundColor || 'transparent'};
     }
-    courier-preferences-section .courier-pref-section-head {
+    ${host} .courier-pref-section-head {
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
-    courier-preferences-section .courier-pref-section-title {
+    ${host} .courier-pref-section-title {
       font-size: ${s?.title?.size || '18px'};
       font-weight: ${s?.title?.weight || '600'};
       color: ${s?.title?.color || '#171717'};
@@ -29,7 +31,7 @@ function getStyles(theme: CourierPreferencesTheme): string {
       padding: 0;
       margin: 0;
     }
-    courier-preferences-section .courier-pref-section-description {
+    ${host} .courier-pref-section-description {
       font-size: ${s?.description?.size || '14px'};
       font-weight: ${s?.description?.weight || '400'};
       color: ${s?.description?.color || '#737373'};
@@ -39,7 +41,7 @@ function getStyles(theme: CourierPreferencesTheme): string {
       padding: 0;
       margin: 0;
     }
-    courier-preferences-section .courier-pref-section-topics {
+    ${host} .courier-pref-section-topics {
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -57,6 +59,7 @@ export class CourierPreferencesSection extends CourierBaseElement {
   private _themeManager?: CourierPreferencesThemeManager;
   private _themeSubscription?: CourierPreferencesThemeSubscription;
   private _styleEl?: HTMLStyleElement;
+  private _themeScope?: string;
   private _primaryColor = DEFAULT_PREFERENCES_PRIMARY_COLOR;
   private _channelLabels: Record<string, string> = {};
   private _mounted = false;
@@ -113,20 +116,30 @@ export class CourierPreferencesSection extends CourierBaseElement {
     this._mounted = false;
     this._themeSubscription?.unsubscribe();
     this._themeSubscription = undefined;
-    this._styleEl = undefined;
+    this._releaseStyle();
   }
 
   private _setupThemeSubscription() {
     if (!this._themeManager) return;
     this._themeSubscription?.unsubscribe();
-    this._styleEl = injectGlobalStyle(STYLE_ID, getStyles(this._themeManager.getTheme()));
+    this._releaseStyle();
+    this._themeScope = getThemeScope(this._themeManager);
+    this.setAttribute(THEME_SCOPE_ATTRIBUTE, this._themeScope);
+    this._styleEl = acquireScopedStyle(STYLE_ID, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
     this._themeSubscription = this._themeManager.subscribe(() => this._refreshTheme());
     this._refreshTheme();
   }
 
+  private _releaseStyle() {
+    if (this._styleEl && this._themeScope) {
+      releaseScopedStyle(STYLE_ID, this._themeScope);
+    }
+    this._styleEl = undefined;
+  }
+
   private _refreshTheme() {
-    if (!this._themeManager || !this._styleEl) return;
-    this._styleEl.textContent = getStyles(this._themeManager.getTheme());
+    if (!this._themeManager || !this._styleEl || !this._themeScope) return;
+    this._styleEl.textContent = getStyles(this._themeManager.getTheme(), this._themeScope);
   }
 
   private _render() {

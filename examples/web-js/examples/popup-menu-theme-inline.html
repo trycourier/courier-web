@@ -4,22 +4,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Popup menu: Theme in attributes · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-  <style>
-    @font-face {
-      font-family: 'Poppins';
-      src: url('../Poppins-Regular.ttf') format('truetype');
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-  </style>
-
-  <div style="padding: 24px;">
+  <main class="demo">
     <courier-inbox-popup-menu light-theme='{
         "popup": {
           "button": {
@@ -147,16 +138,11 @@
         }
       }' mode="light">
     </courier-inbox-popup-menu>
-  </div>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
-
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
+    // Importing the package registers <courier-inbox> and <courier-inbox-popup-menu>.
+    import '@trycourier/courier-ui-inbox';
   </script>
 
 </body>

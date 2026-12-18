@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-ui-preferences",
-  "version": "1.3.6",
+  "version": "1.3.7",
   "description": "Drop-in notification preference center as Web Components, for any framework or none. Let users pick which notifications they get, and where.",
   "exports": {
     ".": {
@@ -38,15 +38,18 @@
   "author": "Courier",
   "license": "MIT",
   "repository": {
-    "url": "https://github.com/trycourier/courier-web"
+    "type": "git",
+    "url": "git+https://github.com/trycourier/courier-web.git",
+    "directory": "@trycourier/courier-ui-preferences"
   },
+  "bugs": "https://github.com/trycourier/courier-web/issues",
   "homepage": "https://www.courier.com/docs/in-app/add-a-preference-center",
   "files": [
     "dist"
   ],
   "dependencies": {
     "@trycourier/courier-js": "3.7.3",
-    "@trycourier/courier-ui-core": "2.5.4"
+    "@trycourier/courier-ui-core": "2.5.5"
   },
   "devDependencies": {
     "@types/jest": "29.5.14",

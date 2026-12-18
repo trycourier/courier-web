@@ -1,5 +1,15 @@
 # @trycourier/courier-angular
 
+## 1.0.19
+
+### Patch Changes
+
+- Updated dependencies [[`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23), [`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23), [`7885125`](https://github.com/trycourier/courier-web/commit/7885125b2abc6f2f5443fa4517beca76f893ef23)]:
+  - @trycourier/courier-ui-inbox@2.7.8
+  - @trycourier/courier-ui-preferences@1.3.7
+  - @trycourier/courier-ui-core@2.5.5
+  - @trycourier/courier-ui-toast@2.4.6
+
 ## 1.0.18
 
 ### Patch Changes
