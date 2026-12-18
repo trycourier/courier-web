@@ -36,8 +36,18 @@ import { env } from './utils';
 const credentials = sendE2ECredentials();
 
 // This suite spends a workspace token, so it opts out when its secrets are absent
-// instead of failing the whole courier-js run. See `sendE2ECredentials`.
-const describeSend = credentials ? describe : describe.skip;
+// instead of failing the whole courier-js run. See `sendE2ECredentials`. Jest still runs
+// a skipped `describe`'s body to collect its tests, and this body reads `credentials`,
+// so without them the suite gets an empty body rather than `describe.skip`.
+function describeSend(name: string, fn: () => void): void {
+  if (credentials) {
+    describe(name, fn);
+    return;
+  }
+  describe.skip(name, () => {
+    it('needs the COURIER_E2E_* variables (see .env.test.example)', () => {});
+  });
+}
 
 /**
  * Comfortably longer than the poll budgets below, so a slow delivery surfaces as their
