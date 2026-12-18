@@ -37,7 +37,7 @@ class FakeSocket {
 
 const viewer = { role: 'member', responder: false, can_write: true, unread_count: 0, read_seq: 0 };
 const conversation = (lastSeq: number, extra: Record<string, unknown> = {}) => ({
-  id: 'conv_1', status: 'open', topic: 'billing', tenant_id: null, external_ref: null,
+  id: 'conv_1', status: 'open', topic: 'billing', subject: null, tenant_id: null, external_ref: null,
   metadata: { some_key: 'kept as is' }, initiated_by: { type: 'user', user_id: USER },
   last_seq: lastSeq, last_message_at: null, awaiting_reply_since: null, participant_count: 1,
   created_at: '2026-12-17T00:00:00.000Z', updated_at: '2026-12-17T00:00:00.000Z',
@@ -47,6 +47,11 @@ const message = (seq: number, id = `cmsg_${seq}`) => ({
   id, seq, sender: { type: 'user', user_id: USER, role: 'member', display_name: null },
   content: { type: 'text', text: `m${seq}` }, created_at: '2026-12-17T00:00:00.000Z', redacted_at: null,
 });
+const note = (id: string, createdAt: string) => ({
+  id, author: { user_id: 'staff-1', role: 'staff', display_name: null },
+  content: { type: 'text', text: `note ${id}` }, created_at: createdAt,
+});
+const staff = { done: false, done_at: null, done_by: null, assignee_id: null };
 const page = (results: unknown[], hasMore = false) => ({ results, paging: { has_more: hasMore, cursor: hasMore ? 'next' : null } });
 
 /** Routes each request by method + path (query ignored) to the next queued response. */
@@ -146,6 +151,101 @@ describe('ConversationsClient', () => {
     });
   });
 
+  describe('subject, read positions, staff workflow and notes', () => {
+    it('sends subject on create only when given', async () => {
+      serve({ 'POST /client/conversations': [conversation(1, { subject: 'Refund' }), conversation(1)] });
+
+      const created = await client.createConversation({ topic: 'billing', text: 'hi', subject: 'Refund' });
+      await client.createConversation({ topic: 'billing', text: 'hi' });
+
+      expect(created.subject).toBe('Refund');
+      expect(JSON.parse(await (fetchMock.mock.calls[0][0] as Request).text())).toEqual({
+        topic: 'billing', subject: 'Refund', message: { content: { type: 'text', text: 'hi' } },
+      });
+      expect(JSON.parse(await (fetchMock.mock.calls[1][0] as Request).text())).not.toHaveProperty('subject');
+    });
+
+    it('returns the other participants\' read positions from get', async () => {
+      serve({ 'GET /client/conversations/conv_1': [conversation(3, { read_positions: [{ user_id: 'staff-1', read_seq: 2 }] })] });
+      const conv = await client.getConversation('conv_1');
+      expect(conv.readPositions).toEqual([{ userId: 'staff-1', readSeq: 2 }]);
+    });
+
+    it('passes the done and assignee list filters', async () => {
+      serve({ 'GET /client/conversations': [page([]), page([])] });
+      await client.getConversations({ done: false, assignee: 'me' });
+      await client.getConversations({ done: true, assignee: 'none' });
+      expect(requests()).toEqual([
+        'GET /client/conversations?done=false&assignee=me',
+        'GET /client/conversations?done=true&assignee=none',
+      ]);
+    });
+
+    it('sets done with a PATCH and maps the staff fields', async () => {
+      serve({
+        'PATCH /client/conversations/conv_1': [conversation(1, {
+          ...staff, done: true, done_at: '2026-12-18T00:00:00.000Z', done_by: { type: 'user', user_id: 'staff-1' },
+        })],
+      });
+
+      const conv = await client.setDone('conv_1', true);
+
+      expect(JSON.parse(await (fetchMock.mock.calls[0][0] as Request).text())).toEqual({ done: true });
+      expect(conv).toMatchObject({ done: true, doneAt: '2026-12-18T00:00:00.000Z', doneBy: { type: 'user', userId: 'staff-1' }, assigneeId: null });
+      expect(changes.at(-1)).toMatchObject({ type: 'conversation', conversation: { done: true } });
+    });
+
+    it('assigns, unassigns and sends expected_assignee_id only when given', async () => {
+      serve({ 'PATCH /client/conversations/conv_1': [conversation(1, { ...staff, assignee_id: 'staff-2' }), conversation(1, staff)] });
+
+      expect((await client.assign('conv_1', 'staff-2', { expectedAssigneeId: null })).assigneeId).toBe('staff-2');
+      await client.assign('conv_1', null);
+
+      expect(JSON.parse(await (fetchMock.mock.calls[0][0] as Request).text())).toEqual({ assignee_id: 'staff-2', expected_assignee_id: null });
+      expect(JSON.parse(await (fetchMock.mock.calls[1][0] as Request).text())).toEqual({ assignee_id: null });
+    });
+
+    it('surfaces an expected assignee mismatch as a 409 with its field', async () => {
+      fetchMock.mockResponseOnce(JSON.stringify({ type: 'conflict', message: 'Assignee changed', field: 'expected_assignee_id' }), { status: 409 });
+      await expect(client.assign('conv_1', 'staff-2', { expectedAssigneeId: 'staff-3' }))
+        .rejects.toMatchObject({ code: 409, field: 'expected_assignee_id' });
+    });
+
+    it('surfaces a member\'s 403 on PATCH', async () => {
+      fetchMock.mockResponseOnce(JSON.stringify({ type: 'authorization_error', message: 'Only a responder can change done or the assignee' }), { status: 403 });
+      await expect(client.setDone('conv_1', true)).rejects.toMatchObject({ code: 403, type: 'authorization_error' });
+    });
+
+    it('reads notes with cursor and limit, newest first', async () => {
+      serve({ 'GET /client/conversations/conv_1/notes': [page([note('note_2', '2026-12-18T00:00:02.000Z'), note('note_1', '2026-12-18T00:00:01.000Z')], true)] });
+
+      const notes = await client.getNotes('conv_1', { cursor: 'c1', limit: 2 });
+
+      expect(requests()).toEqual(['GET /client/conversations/conv_1/notes?cursor=c1&limit=2']);
+      expect(notes.paging).toEqual({ hasMore: true, cursor: 'next' });
+      expect(notes.results[0]).toMatchObject({ id: 'note_2', author: { userId: 'staff-1', displayName: null } });
+      expect(changes.at(-1)).toMatchObject({ type: 'notes', notes: [{ id: 'note_2' }, { id: 'note_1' }] });
+    });
+
+    it('surfaces a non-staff caller\'s 404 on notes', async () => {
+      fetchMock.mockResponseOnce(JSON.stringify({ type: 'not_found', message: 'Conversation not found' }), { status: 404 });
+      await expect(client.getNotes('conv_1')).rejects.toMatchObject({ code: 404 });
+    });
+
+    it('adds a note with an Idempotency-Key and the {content} body', async () => {
+      serve({ 'POST /client/conversations/conv_1/notes': [note('note_1', '2026-12-18T00:00:01.000Z'), note('note_2', '2026-12-18T00:00:02.000Z')] });
+
+      await client.addNote('conv_1', { text: 'call back', idempotencyKey: 'nk' });
+      await client.addNote('conv_1', { text: 'done' });
+
+      const first = fetchMock.mock.calls[0][0] as Request;
+      expect(first.headers.get('Idempotency-Key')).toBe('nk');
+      expect(JSON.parse(await first.text())).toEqual({ content: { type: 'text', text: 'call back' } });
+      expect((fetchMock.mock.calls[1][0] as Request).headers.get('Idempotency-Key')).toMatch(/^.{21}$/);
+      expect(changes.at(-1)).toMatchObject({ type: 'notes', notes: [{ id: 'note_2' }, { id: 'note_1' }] });
+    });
+  });
+
   describe('sending', () => {
     it('shows a pending message, fills read_through, then swaps in the confirmed one', async () => {
       serve({
@@ -229,6 +329,50 @@ describe('ConversationsClient', () => {
 
       expect(requests()).toEqual(['GET /client/conversations/conv_1']);
       expect(changes.at(-1)).toMatchObject({ type: 'conversation', conversation: { status: 'closed' } });
+    });
+
+    it.each(['done', 'assignee'])('refetches the conversation on conversation:updated change %s', async change => {
+      serve({ 'GET /client/conversations/conv_1': [conversation(1, { ...staff, done: true, assignee_id: 'staff-2' })] });
+
+      socket.emit('conversation:updated', { conversation_id: 'conv_1', change });
+      await flush();
+
+      expect(requests()).toEqual(['GET /client/conversations/conv_1']);
+      expect(changes.at(-1)).toMatchObject({ type: 'conversation', conversation: { done: true, assigneeId: 'staff-2' } });
+    });
+
+    it('refetches held notes on conversation:note:created, but not for notes not held or already held', async () => {
+      serve({
+        'GET /client/conversations/conv_1/notes': [
+          page([note('note_1', '2026-12-18T00:00:01.000Z')]),
+          page([note('note_2', '2026-12-18T00:00:02.000Z'), note('note_1', '2026-12-18T00:00:01.000Z')]),
+        ],
+      });
+      socket.emit('conversation:note:created', { conversation_id: 'conv_1', note_id: 'note_1' });
+      await flush();
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      await client.getNotes('conv_1');
+      socket.emit('conversation:note:created', { conversation_id: 'conv_1', note_id: 'note_1' });
+      socket.emit('conversation:note:created', { conversation_id: 'conv_2', note_id: 'note_9' });
+      socket.emit('conversation:note:created', { conversation_id: 'conv_1', note_id: 'note_2' });
+      await flush();
+
+      expect(requests()).toEqual(['GET /client/conversations/conv_1/notes', 'GET /client/conversations/conv_1/notes']);
+      expect(changes.at(-1)).toMatchObject({ type: 'notes', conversationId: 'conv_1', notes: [{ id: 'note_2' }, { id: 'note_1' }] });
+    });
+
+    it("updates another participant's read position on conversation:read", async () => {
+      serve({ 'GET /client/conversations/conv_1': [conversation(5, { read_positions: [{ user_id: 'staff-1', read_seq: 2 }, { user_id: 'staff-2', read_seq: 1 }] })] });
+      await client.getConversation('conv_1');
+
+      socket.emit('conversation:read', { conversation_id: 'conv_1', user_id: 'staff-1', read_seq: 5 });
+
+      const updated = changes.filter(c => c.type === 'conversation').at(-1);
+      expect(updated).toMatchObject({ conversation: { viewer: { readSeq: 0 } } });
+      expect(updated?.type === 'conversation' && updated.conversation.readPositions).toEqual(
+        expect.arrayContaining([{ userId: 'staff-1', readSeq: 5 }, { userId: 'staff-2', readSeq: 1 }])
+      );
     });
 
     it("applies the viewer's own read from another tab", async () => {

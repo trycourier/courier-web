@@ -33,10 +33,14 @@ export class BrandClient extends Client {
 //
 // @public (undocumented)
 export interface Conversation {
+    assigneeId?: string | null;
     // (undocumented)
     awaitingReplySince: string | null;
     // (undocumented)
     createdAt: string;
+    done?: boolean;
+    doneAt?: string | null;
+    doneBy?: ConversationActor | null;
     // (undocumented)
     externalRef: string | null;
     // (undocumented)
@@ -55,8 +59,10 @@ export interface Conversation {
     // (undocumented)
     participantCount: number;
     participants?: ConversationParticipant[];
+    readPositions?: ConversationReadPosition[];
     // (undocumented)
     status: ConversationStatus;
+    subject: string | null;
     // (undocumented)
     tenantId: string | null;
     // (undocumented)
@@ -65,6 +71,15 @@ export interface Conversation {
     updatedAt: string;
     // (undocumented)
     viewer: ConversationViewer;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationActor" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationActor {
+    // (undocumented)
+    type: 'user' | 'api_key' | (string & {});
+    userId?: string;
 }
 
 // Warning: (ae-missing-release-tag) "ConversationList" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
@@ -118,6 +133,34 @@ export interface ConversationMessageList {
     results: ConversationMessage[];
 }
 
+// Warning: (ae-missing-release-tag) "ConversationNote" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationNote {
+    // (undocumented)
+    author: {
+        userId: string;
+        role: string;
+        displayName: string | null;
+    };
+    // (undocumented)
+    content: ConversationMessageContent;
+    // (undocumented)
+    createdAt: string;
+    // (undocumented)
+    id: string;
+}
+
+// Warning: (ae-missing-release-tag) "ConversationNoteList" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationNoteList {
+    // (undocumented)
+    paging: ConversationsPaging;
+    // (undocumented)
+    results: ConversationNote[];
+}
+
 // Warning: (ae-missing-release-tag) "ConversationParticipant" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public (undocumented)
@@ -146,6 +189,16 @@ export interface ConversationPendingMessage {
     status: 'sending' | 'failed';
 }
 
+// Warning: (ae-missing-release-tag) "ConversationReadPosition" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public
+export interface ConversationReadPosition {
+    // (undocumented)
+    readSeq: number;
+    // (undocumented)
+    userId: string;
+}
+
 // Warning: (ae-missing-release-tag) "ConversationsChange" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public
@@ -161,6 +214,12 @@ export type ConversationsChange =
     conversationId: string;
     messages: ConversationMessage[];
     pending: ConversationPendingMessage[];
+}
+/** The team notes held for a conversation changed, newest first. Staff only. */
+| {
+    type: 'notes';
+    conversationId: string;
+    notes: ConversationNote[];
 }
 /** Someone read a conversation up to `readSeq`. */
 | {
@@ -189,10 +248,18 @@ export class ConversationsClient extends Client {
     // Warning: (ae-forgotten-export) The symbol "CourierInboxSocket" needs to be exported by the entry point index.d.ts
     constructor(options: CourierClientOptions, socket: CourierInboxSocket);
     addListener(listener: (change: ConversationsChange) => void): () => void;
+    addNote(conversationId: string, props: {
+        text: string;
+        idempotencyKey?: string;
+    }): Promise<ConversationNote>;
+    assign(conversationId: string, assigneeId: string | null, props?: {
+        expectedAssigneeId?: string | null;
+    }): Promise<Conversation>;
     connect(): Promise<void>;
     createConversation(props: {
         topic: string;
         text: string;
+        subject?: string;
         idempotencyKey?: string;
     }): Promise<Conversation>;
     disconnect(): void;
@@ -200,6 +267,8 @@ export class ConversationsClient extends Client {
     getConversations(props?: {
         status?: ConversationStatus;
         awaitingReply?: boolean;
+        done?: boolean;
+        assignee?: string;
         limit?: number;
         cursor?: string;
     }): Promise<ConversationList>;
@@ -208,12 +277,17 @@ export class ConversationsClient extends Client {
         before?: number;
         limit?: number;
     }): Promise<ConversationMessageList>;
+    getNotes(conversationId: string, props?: {
+        cursor?: string;
+        limit?: number;
+    }): Promise<ConversationNoteList>;
     getUnreadCount(): Promise<number>;
     markRead(conversationId: string, seq: number): Promise<void>;
     sendMessage(conversationId: string, props: {
         text: string;
         idempotencyKey?: string;
     }): Promise<ConversationMessage>;
+    setDone(conversationId: string, done: boolean): Promise<Conversation>;
     sync(): Promise<void>;
 }
 

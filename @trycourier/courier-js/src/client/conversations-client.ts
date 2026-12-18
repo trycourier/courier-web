@@ -4,6 +4,8 @@ import {
   ConversationList,
   ConversationMessage,
   ConversationMessageList,
+  ConversationNote,
+  ConversationNoteList,
   ConversationPendingMessage,
   ConversationsChange,
   ConversationStatus,
@@ -38,6 +40,9 @@ export class ConversationsClient extends Client {
   private readonly messages = new Map<string, ConversationMessage[]>();
   private readonly pending = new Map<string, ConversationPendingMessage[]>();
 
+  /** Team notes by id, for conversations whose notes the app has fetched. Staff only. */
+  private readonly notes = new Map<string, Map<string, ConversationNote>>();
+
   /** Sends still in flight per conversation, so real-time events for them wait for their ids. */
   private readonly sends = new Map<string, Set<Promise<unknown>>>();
 
@@ -57,18 +62,29 @@ export class ConversationsClient extends Client {
     status?: ConversationStatus;
     /** Only conversations waiting for a responder's reply (`true`) or not (`false`). */
     awaitingReply?: boolean;
+    /** Staff only: done (`true`) or not (`false`) conversations. */
+    done?: boolean;
+    /** Staff only: `me`, `none` (unassigned) or a user ID. */
+    assignee?: string;
     /** 1-100, default 25. */
     limit?: number;
     cursor?: string;
   }): Promise<ConversationList> {
     const list: ConversationList = await this.request('GET', '', {
-      query: { status: props?.status, awaiting_reply: props?.awaitingReply, limit: props?.limit, cursor: props?.cursor },
+      query: {
+        status: props?.status,
+        awaiting_reply: props?.awaitingReply,
+        done: props?.done,
+        assignee: props?.assignee,
+        limit: props?.limit,
+        cursor: props?.cursor,
+      },
     });
     list.results.forEach(conversation => this.setConversation(conversation));
     return list;
   }
 
-  /** Reads one conversation, with its participants and `viewer`. */
+  /** Reads one conversation, with its participants, the others' `readPositions` and `viewer`. */
   public async getConversation(conversationId: string): Promise<Conversation> {
     const conversation: Conversation = await this.request('GET', `/${encodeURIComponent(conversationId)}`);
     this.setConversation(conversation);
@@ -81,9 +97,19 @@ export class ConversationsClient extends Client {
    *
    * Pass the same `idempotencyKey` to retry safely; one is generated if omitted.
    */
-  public async createConversation(props: { topic: string; text: string; idempotencyKey?: string }): Promise<Conversation> {
+  public async createConversation(props: {
+    topic: string;
+    text: string;
+    /** A short title, 1-72 characters. */
+    subject?: string;
+    idempotencyKey?: string;
+  }): Promise<Conversation> {
     const conversation: Conversation = await this.request('POST', '', {
-      body: { topic: props.topic, message: { content: { type: 'text', text: props.text } } },
+      body: {
+        topic: props.topic,
+        ...(props.subject !== undefined && { subject: props.subject }),
+        message: { content: { type: 'text', text: props.text } },
+      },
       idempotencyKey: props.idempotencyKey ?? UUID.nanoid(),
     });
     this.setConversation(conversation);
@@ -148,6 +174,52 @@ export class ConversationsClient extends Client {
       validCodes: [200, 201, 204],
     });
     this.setReadSeq(conversationId, seq);
+  }
+
+  /** Staff only: marks the conversation done, or not done. A non-responder gets a 403. */
+  public async setDone(conversationId: string, done: boolean): Promise<Conversation> {
+    return this.patch(conversationId, { done });
+  }
+
+  /**
+   * Staff only: assigns the conversation to a user, or unassigns it with `null`. Pass
+   * `expectedAssigneeId` to change it only if it's still assigned to that user (or unassigned, for
+   * `null`); otherwise this throws a 409 whose `field` is `expected_assignee_id`.
+   */
+  public async assign(
+    conversationId: string,
+    assigneeId: string | null,
+    props?: { expectedAssigneeId?: string | null }
+  ): Promise<Conversation> {
+    return this.patch(conversationId, {
+      assignee_id: assigneeId,
+      ...(props?.expectedAssigneeId !== undefined && { expected_assignee_id: props.expectedAssigneeId }),
+    });
+  }
+
+  /**
+   * Staff only: reads team notes, newest first. A non-responder gets a 404. courier-js keeps a
+   * conversation's notes up to date from the first time they're fetched.
+   */
+  public async getNotes(conversationId: string, props?: { cursor?: string; limit?: number }): Promise<ConversationNoteList> {
+    const page: ConversationNoteList = await this.request('GET', `/${encodeURIComponent(conversationId)}/notes`, {
+      query: { cursor: props?.cursor, limit: props?.limit },
+    });
+    this.addNotes(conversationId, page.results);
+    return page;
+  }
+
+  /**
+   * Staff only: adds a team note (1-1,000 characters) only responders see. Pass the same
+   * `idempotencyKey` to retry safely; one is generated if omitted.
+   */
+  public async addNote(conversationId: string, props: { text: string; idempotencyKey?: string }): Promise<ConversationNote> {
+    const note: ConversationNote = await this.request('POST', `/${encodeURIComponent(conversationId)}/notes`, {
+      body: { content: { type: 'text', text: props.text } },
+      idempotencyKey: props.idempotencyKey ?? UUID.nanoid(),
+    });
+    this.addNotes(conversationId, [note]);
+    return note;
   }
 
   /** The badge total: unread messages across the signed-in user's conversations. */
@@ -229,7 +301,15 @@ export class ConversationsClient extends Client {
       switch (type) {
         case 'conversation:created':
         case 'conversation:updated':
+          // `change` may be topic, subject, status, participants, done or assignee: all live on the conversation.
           await this.getConversation(conversationId);
+          break;
+
+        case 'conversation:note:created':
+          // Notes are newest first, so the first page has the new one.
+          if (this.notes.has(conversationId) && !this.notes.get(conversationId)?.has(data?.note_id as string)) {
+            await this.getNotes(conversationId);
+          }
           break;
 
         case 'conversation:message:created': {
@@ -250,6 +330,8 @@ export class ConversationsClient extends Client {
           }
           if (userId === this.options.userId) {
             this.setReadSeq(conversationId, readSeq);
+          } else {
+            this.setReadPosition(conversationId, userId, readSeq);
           }
           this.emit({ type: 'read', conversationId, userId, readSeq });
           break;
@@ -352,6 +434,34 @@ export class ConversationsClient extends Client {
     this.setConversation({ ...conversation, viewer });
   }
 
+  /** Keeps another participant's "Seen" position current. */
+  private setReadPosition(conversationId: string, userId: string, readSeq: number): void {
+    const conversation = this.conversations.get(conversationId);
+    if (!conversation?.readPositions) {
+      return;
+    }
+    const others = conversation.readPositions.filter(p => p.userId !== userId);
+    const current = conversation.readPositions.find(p => p.userId === userId)?.readSeq ?? 0;
+    this.setConversation({ ...conversation, readPositions: [...others, { userId, readSeq: Math.max(current, readSeq) }] });
+  }
+
+  private async patch(conversationId: string, body: Record<string, unknown>): Promise<Conversation> {
+    const conversation: Conversation = await this.request('PATCH', `/${encodeURIComponent(conversationId)}`, { body });
+    this.setConversation(conversation);
+    return conversation;
+  }
+
+  private addNotes(conversationId: string, notes: ConversationNote[]): void {
+    const held = this.notes.get(conversationId) ?? new Map<string, ConversationNote>();
+    notes.forEach(note => held.set(note.id, note));
+    this.notes.set(conversationId, held);
+    this.emit({
+      type: 'notes',
+      conversationId,
+      notes: [...held.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    });
+  }
+
   private addMessages(conversationId: string, messages: ConversationMessage[]): void {
     const bySeq = new Map((this.messages.get(conversationId) ?? []).map(m => [m.seq, m]));
     messages.forEach(m => bySeq.set(m.seq, m));
@@ -394,7 +504,7 @@ export class ConversationsClient extends Client {
   }
 
   private async request(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH',
     path: string,
     props?: {
       query?: Record<string, string | number | boolean | undefined>;

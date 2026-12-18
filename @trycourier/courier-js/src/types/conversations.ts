@@ -51,10 +51,33 @@ export interface ConversationPendingMessage {
   status: 'sending' | 'failed';
 }
 
+/** Who did something: a user, or the customer's backend through the API key. */
+export interface ConversationActor {
+  type: 'user' | 'api_key' | (string & {});
+  /** Set when `type` is `user`. */
+  userId?: string;
+}
+
+/** How far another participant has read, so a UI can show "Seen". */
+export interface ConversationReadPosition {
+  userId: string;
+  readSeq: number;
+}
+
+/** A private team note: responders see them, other participants never do. */
+export interface ConversationNote {
+  id: string;
+  author: { userId: string; role: string; displayName: string | null };
+  content: ConversationMessageContent;
+  createdAt: string;
+}
+
 export interface Conversation {
   id: string;
   status: ConversationStatus;
   topic: string | null;
+  /** A short title, 1-72 characters. */
+  subject: string | null;
   tenantId: string | null;
   externalRef: string | null;
   metadata: Record<string, string | number | boolean>;
@@ -71,6 +94,16 @@ export interface Conversation {
   participants?: ConversationParticipant[];
   /** Set on a conversation read with `list`. */
   lastMessage?: ConversationMessage | null;
+  /** The other participants' read positions. Set on a conversation read with `get`, kept current by `read` events. */
+  readPositions?: ConversationReadPosition[];
+  /** Staff only (responders); absent from other participants' views. */
+  done?: boolean;
+  /** Staff only. */
+  doneAt?: string | null;
+  /** Staff only. */
+  doneBy?: ConversationActor | null;
+  /** Staff only. */
+  assigneeId?: string | null;
 }
 
 export interface ConversationsPaging {
@@ -88,6 +121,12 @@ export interface ConversationMessageList {
   paging: ConversationsPaging;
 }
 
+/** Newest first. */
+export interface ConversationNoteList {
+  results: ConversationNote[];
+  paging: ConversationsPaging;
+}
+
 /**
  * A change to the conversations state courier-js holds. Listeners get one after every REST call,
  * real-time event and catch-up that changes something.
@@ -97,6 +136,8 @@ export type ConversationsChange =
   | { type: 'conversation'; conversation: Conversation }
   /** The messages held for a conversation changed: confirmed messages by `seq`, then pending sends. */
   | { type: 'messages'; conversationId: string; messages: ConversationMessage[]; pending: ConversationPendingMessage[] }
+  /** The team notes held for a conversation changed, newest first. Staff only. */
+  | { type: 'notes'; conversationId: string; notes: ConversationNote[] }
   /** Someone read a conversation up to `readSeq`. */
   | { type: 'read'; conversationId: string; userId: string; readSeq: number }
   /** The real-time connection opened or closed. While closed, courier-js polls. */
