@@ -90,6 +90,8 @@ export class CourierInbox extends CourierBaseElement {
   // State
   private _currentFeedId: string = defaultFeeds()[0].feedId;
   private _feedTabMap: Map<string, string> = new Map();
+  /** Counts tab loads, so a failure can tell whether a newer load has started since. */
+  private _tabLoadId = 0;
 
   /** Returns the current feed type. */
   get currentFeedId(): string {
@@ -245,10 +247,7 @@ export class CourierInbox extends CourierBaseElement {
     this._authListener = Courier.shared.addAuthenticationListener(({ userId }) => {
       if (this._isPreview) return;
       if (userId) {
-        this.refresh().catch((err) => {
-          // Inbox fetch can fail (e.g. network). Handle to avoid unhandled rejection.
-          Courier.shared.client?.options.logger?.warn?.('Inbox refresh failed after sign-in', err);
-        });
+        this.refreshInBackground();
       }
     });
   }
@@ -595,11 +594,13 @@ export class CourierInbox extends CourierBaseElement {
 
     // Update components
     this._header?.tabs?.setSelectedTab(tabId);
+    const loadId = ++this._tabLoadId;
     this.reloadListForTab().catch((err) => {
-      // Loading the tab can fail (e.g. network). Show the list's error state, unless
-      // the user has moved on to another tab, instead of leaving the skeleton up.
+      // Loading the tab can fail (e.g. network). Show the list's error state instead
+      // of leaving the skeleton up, unless the user has moved on to another tab or a
+      // newer load (switching away and back) has replaced this one.
       Courier.shared.client?.options.logger?.error?.('Inbox failed to load tab', err);
-      if (this._currentTabId === tabId) {
+      if (loadId === this._tabLoadId && this._currentTabId === tabId) {
         this._list?.setError(err instanceof Error ? err : new Error(String(err)));
       }
     });
@@ -736,6 +737,11 @@ export class CourierInbox extends CourierBaseElement {
     // Load the inbox data
     await CourierInboxDatastore.shared.load(props);
 
+    await this.afterLoad();
+  }
+
+  private async afterLoad() {
+
     // Update all tab unread counts immediately after loading data
     for (const feed of this._feeds) {
       this.updateTabUnreadCounts(feed.tabs);
@@ -745,19 +751,29 @@ export class CourierInbox extends CourierBaseElement {
     await CourierInboxDatastore.shared.listenForUpdates();
   }
 
+  /** Whether the inbox fetches at all: not in preview mode, and only once a user is signed in. */
+  private canFetch(): boolean {
+
+    // Preview mode renders injected data only — never fetch.
+    if (this._isPreview) return false;
+
+    // Nothing to load until a user is signed in
+    if (!Courier.shared.client?.options.userId) {
+      Courier.shared.client?.options.logger.error('No user signed in. Please call Courier.shared.signIn(...) to load the inbox.')
+      return false;
+    }
+
+    return true;
+  }
+
   /**
    * Forces a reload of the inbox data, bypassing the cache.
    */
   public async refresh() {
+    if (!this.canFetch()) return;
 
-    // Preview mode renders injected data only — never fetch.
-    if (this._isPreview) return;
-
-    // Refresh the inbox if the user is already signed in
-    if (!Courier.shared.client?.options.userId) {
-      Courier.shared.client?.options.logger.error('No user signed in. Please call Courier.shared.signIn(...) to load the inbox.')
-      return;
-    }
+    // A newer load: an earlier one that fails from here on no longer shows its error.
+    ++this._tabLoadId;
 
     // Load the inbox data
     return this.load({
@@ -767,14 +783,28 @@ export class CourierInbox extends CourierBaseElement {
   }
 
   /**
-   * Refreshes without the caller awaiting it. A failed load (e.g. network) is logged and
-   * shown as the list's error state, rather than rejecting unhandled and leaving the
-   * loading skeleton up.
+   * Reloads every tab without the caller awaiting it. Each tab loads on its own, so a
+   * failure (e.g. network) belongs to its tab: it's logged, and shown as the list's error
+   * state only if that tab is on screen and no newer load has started since. Tabs that
+   * loaded keep their messages.
    */
   private refreshInBackground() {
-    this.refresh().catch((err) => {
+    if (!this.canFetch()) return;
+
+    const loadId = ++this._tabLoadId;
+    const tabIds = this._feeds.flatMap(feed => feed.tabs.map(tab => tab.datasetId));
+    const loads = tabIds.map(tabId =>
+      CourierInboxDatastore.shared.load({ canUseCache: false, datasetIds: [tabId] }).catch((err) => {
+        Courier.shared.client?.options.logger?.error?.('Inbox failed to refresh', err);
+        if (loadId === this._tabLoadId && this._currentTabId === tabId) {
+          this._list?.setError(err instanceof Error ? err : new Error(String(err)));
+        }
+      })
+    );
+
+    // The tabs that loaded still get their badges and realtime updates.
+    Promise.all(loads).then(() => this.afterLoad()).catch((err) => {
       Courier.shared.client?.options.logger?.error?.('Inbox failed to refresh', err);
-      this._list?.setError(err instanceof Error ? err : new Error(String(err)));
     });
   }
 
