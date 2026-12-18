@@ -2,6 +2,15 @@ import { CourierFactoryElement } from "./courier-element";
 import { CourierButton, CourierButtonProps, CourierButtonVariants } from "./courier-button";
 import { SystemThemeMode } from "../utils/system-theme-mode";
 
+/**
+ * Each instance's title rule carries this attribute. The styles live in the light
+ * DOM, so without it two info states on one page (say, a light and a dark inbox)
+ * would both match whichever title rule came last. The attribute goes inside
+ * `:where()` so the rule keeps the specificity of a bare tag selector.
+ */
+const INSTANCE_ATTRIBUTE = 'data-courier-info-state';
+let nextInstanceId = 0;
+
 export type CourierInfoStateProps = {
   title?: {
     text?: string,
@@ -26,6 +35,7 @@ export class CourierInfoState extends CourierFactoryElement {
   private _title?: HTMLElement;
   private _button?: CourierButton;
   private _style?: HTMLStyleElement;
+  private _instanceId = String(++nextInstanceId);
 
   constructor(props: CourierInfoStateProps) {
     super();
@@ -52,6 +62,7 @@ export class CourierInfoState extends CourierFactoryElement {
     this._style = document.createElement('style');
     this._style.textContent = this.getStyles(this._props);
 
+    this.setAttribute(INSTANCE_ATTRIBUTE, this._instanceId);
     container.className = 'container';
     container.appendChild(this._style);
     container.appendChild(this._title);
@@ -97,6 +108,9 @@ export class CourierInfoState extends CourierFactoryElement {
 
       ${id} .container h2 {
         margin: 0;
+      }
+
+      ${id}:where([${INSTANCE_ATTRIBUTE}="${this._instanceId}"]) .container h2 {
         color: ${props.title?.textColor ?? 'red'};
         font-size: ${props.title?.fontSize ?? '16px'};
         font-weight: ${props.title?.fontWeight ?? '500'};

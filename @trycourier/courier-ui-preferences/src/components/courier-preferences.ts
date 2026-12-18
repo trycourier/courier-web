@@ -6,12 +6,13 @@ import {
   CourierPreferencePage,
   RecipientPreference,
 } from "@trycourier/courier-js";
-import { CourierBaseElement, CourierComponentThemeMode, registerElement, injectGlobalStyle, CourierInfoState } from "@trycourier/courier-ui-core";
+import { CourierBaseElement, CourierComponentThemeMode, registerElement, CourierInfoState } from "@trycourier/courier-ui-core";
 import { CourierPreferencesTheme, defaultLightTheme, DEFAULT_PREFERENCES_PRIMARY_COLOR } from "../types/courier-preferences-theme";
 import { CourierPreferencesThemeManager } from "../types/courier-preferences-theme-manager";
 import { PreferencesSection, PreferencesTopic } from "../types/preferences";
 import { CourierPreferencesSection } from "./courier-preferences-section";
 import { CourierPreferencesTopic } from "./courier-preferences-topic";
+import { THEME_SCOPE_ATTRIBUTE, acquireScopedStyle, getThemeScope, releaseScopedStyle, scopedTag } from "../utils/theme-scope";
 
 const STYLE_ID = 'courier-preferences';
 
@@ -30,7 +31,8 @@ function hexToRgbTuple(color: string): string {
   return `${r}, ${g}, ${b}`;
 }
 
-function getStyles(theme: CourierPreferencesTheme): string {
+function getStyles(theme: CourierPreferencesTheme, scope: string): string {
+  const root = scopedTag(CourierPreferences.id, scope);
   const topic = theme.topic;
   const loadingAnim = theme.loading?.animation;
   const barColor = loadingAnim?.barColor || '#E5E5E5';
@@ -46,7 +48,7 @@ function getStyles(theme: CourierPreferencesTheme): string {
   const errorButtonHoverBg = errorButton?.hoverBackgroundColor || errorButtonBg;
 
   return `
-    courier-preferences .courier-preferences-root {
+    ${root} .courier-preferences-root {
       background: transparent;
       border: none;
       border-radius: 0;
@@ -59,51 +61,51 @@ function getStyles(theme: CourierPreferencesTheme): string {
       align-items: center;
       padding: 0;
     }
-    courier-preferences .courier-preferences-inner {
+    ${root} .courier-preferences-inner {
       width: 100%;
       display: flex;
       flex-direction: column;
       gap: 24px;
     }
-    courier-preferences .courier-preferences-logo {
+    ${root} .courier-preferences-logo {
       display: flex;
       justify-content: flex-start;
     }
-    courier-preferences .courier-preferences-logo img {
+    ${root} .courier-preferences-logo img {
       max-height: 40px;
       object-fit: contain;
     }
-    courier-preferences .courier-preferences-sections {
+    ${root} .courier-preferences-sections {
       display: flex;
       flex-direction: column;
       gap: 32px;
     }
 
     /* Skeleton loading */
-    courier-preferences .courier-preferences-skeleton {
+    ${root} .courier-preferences-skeleton {
       display: flex;
       flex-direction: column;
       gap: 20px;
       width: 100%;
     }
-    courier-preferences .courier-preferences-skeleton-topics {
+    ${root} .courier-preferences-skeleton-topics {
       display: flex;
       flex-direction: column;
       gap: 16px;
     }
-    courier-preferences .courier-preferences-skeleton-card {
+    ${root} .courier-preferences-skeleton-card {
       background: ${topic?.backgroundColor || '#FFFFFF'};
       border: ${topic?.border || 'none'};
       border-radius: ${topic?.borderRadius || '12px'};
       padding: 26px 0;
       box-sizing: border-box;
     }
-    courier-preferences .courier-preferences-skeleton-card-header {
+    ${root} .courier-preferences-skeleton-card-header {
       padding: 0 24px;
       display: flex;
       align-items: center;
     }
-    courier-preferences .courier-preferences-skeleton-bar {
+    ${root} .courier-preferences-skeleton-bar {
       border-radius: ${barRadius};
       background: linear-gradient(
         90deg,
@@ -114,11 +116,11 @@ function getStyles(theme: CourierPreferencesTheme): string {
       background-size: 200% 100%;
       animation: courier-preferences-shimmer ${shimmerDuration} ease-in-out infinite;
     }
-    courier-preferences .courier-preferences-skeleton-bar--section-title {
+    ${root} .courier-preferences-skeleton-bar--section-title {
       width: 25%;
       height: 18px;
     }
-    courier-preferences .courier-preferences-skeleton-bar--topic {
+    ${root} .courier-preferences-skeleton-bar--topic {
       width: 35%;
       height: ${barHeight};
     }
@@ -128,7 +130,7 @@ function getStyles(theme: CourierPreferencesTheme): string {
     }
 
     /* Info state (error / empty) */
-    courier-preferences .courier-preferences-info-state {
+    ${root} .courier-preferences-info-state {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -139,25 +141,25 @@ function getStyles(theme: CourierPreferencesTheme): string {
       width: 100%;
       box-sizing: border-box;
     }
-    courier-preferences .courier-preferences-info-state-title {
+    ${root} .courier-preferences-info-state-title {
       margin: 0;
     }
-    courier-preferences .courier-preferences-info-state-button {
+    ${root} .courier-preferences-info-state-button {
       cursor: pointer;
       padding: 10px 20px;
       transition: background-color 150ms ease, opacity 150ms ease;
     }
-    courier-preferences .courier-preferences-info-state-button:focus {
+    ${root} .courier-preferences-info-state-button:focus {
       outline: none;
     }
 
-    courier-preferences .courier-preferences-error-title {
+    ${root} .courier-preferences-error-title {
       color: ${errorTitle?.color || '#171717'};
       font-size: ${errorTitle?.size || '16px'};
       font-weight: ${errorTitle?.weight || '500'};
       font-family: ${errorTitle?.family || 'inherit'};
     }
-    courier-preferences .courier-preferences-error-button {
+    ${root} .courier-preferences-error-button {
       background-color: ${errorButtonBg};
       color: ${errorButtonFont?.color || '#FFFFFF'};
       font-size: ${errorButtonFont?.size || '14px'};
@@ -166,7 +168,7 @@ function getStyles(theme: CourierPreferencesTheme): string {
       border: ${errorButton?.border || 'none'};
       border-radius: ${errorButton?.borderRadius || '8px'};
     }
-    courier-preferences .courier-preferences-error-button:hover {
+    ${root} .courier-preferences-error-button:hover {
       background-color: ${errorButtonHoverBg};
     }
 
@@ -194,6 +196,7 @@ export class CourierPreferences extends CourierBaseElement {
 
   private _themeManager = new CourierPreferencesThemeManager(defaultLightTheme);
   private _styleEl?: HTMLStyleElement;
+  private _themeScope?: string;
   private _authListener?: { remove: () => void };
   private _sections: PreferencesSection[] = [];
   private _isLoading = false;
@@ -225,6 +228,11 @@ export class CourierPreferences extends CourierBaseElement {
    */
   private _pageHeading?: string;
   private _pageDescription?: string;
+  /**
+   * True while the error or empty state is on screen. Those states bake the
+   * theme into the DOM when they're built, so a theme change has to rebuild them.
+   */
+  private _showingInfoState = false;
 
   protected onComponentMounted(): void {
     this._isPreview = this.hasAttribute('preview') && this.getAttribute('preview') !== 'false';
@@ -232,7 +240,9 @@ export class CourierPreferences extends CourierBaseElement {
     this._title = this.getAttribute('title') ?? undefined;
     this._subtitle = this.getAttribute('subtitle') ?? undefined;
     this._readInitialThemeAttributes();
-    this._styleEl = injectGlobalStyle(STYLE_ID, getStyles(this._themeManager.getTheme()));
+    this._themeScope = getThemeScope(this._themeManager);
+    this.setAttribute(THEME_SCOPE_ATTRIBUTE, this._themeScope);
+    this._styleEl = acquireScopedStyle(STYLE_ID, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
     this._setupThemeSubscription();
 
     this._authListener = Courier.shared.addAuthenticationListener(() => {
@@ -247,6 +257,9 @@ export class CourierPreferences extends CourierBaseElement {
   protected onComponentUnmounted(): void {
     this._authListener?.remove();
     this._themeManager.cleanup();
+    if (this._styleEl && this._themeScope) {
+      releaseScopedStyle(STYLE_ID, this._themeScope);
+    }
     this._styleEl = undefined;
   }
 
@@ -418,8 +431,18 @@ export class CourierPreferences extends CourierBaseElement {
 
   private _refreshTheme() {
     this._resolvePrimaryColor();
-    if (this._styleEl) {
-      this._styleEl.textContent = getStyles(this._themeManager.getTheme());
+    if (this._styleEl && this._themeScope) {
+      this._styleEl.textContent = getStyles(this._themeManager.getTheme(), this._themeScope);
+    }
+    // The error and empty states take their colors and text from the theme when
+    // they're built, so rebuild them rather than leave the old mode's look.
+    if (this._showingInfoState) {
+      this._render();
+      return;
+    }
+    const subtitleEl = this.querySelector<HTMLElement>('.courier-preferences-header-subtitle');
+    if (subtitleEl) {
+      subtitleEl.style.color = this._themeManager.getTheme().subtitle?.color || '#737373';
     }
     this.querySelectorAll<CourierPreferencesSection>('courier-preferences-section').forEach(sectionEl => {
       sectionEl.primaryColor = this._primaryColor;
@@ -692,6 +715,7 @@ export class CourierPreferences extends CourierBaseElement {
   private _render() {
     if (!this.isConnected) return;
     this._resolvePrimaryColor();
+    this._showingInfoState = false;
     this.innerHTML = '';
 
     const root = document.createElement('div');
@@ -727,6 +751,7 @@ export class CourierPreferences extends CourierBaseElement {
 
     // Error (takes precedence)
     if (this._error && this._sections.length === 0) {
+      this._showingInfoState = true;
       inner.appendChild(this._buildErrorState(this._error));
       root.appendChild(inner);
       this.appendChild(root);
@@ -783,6 +808,7 @@ export class CourierPreferences extends CourierBaseElement {
     // Empty (loading complete, no error, no sections). The header above still
     // renders, so the page keeps its heading/description with an empty body.
     if (!this._isLoading && !this._error && this._sections.length === 0) {
+      this._showingInfoState = true;
       inner.appendChild(this._buildEmptyState());
       root.appendChild(inner);
       this.appendChild(root);

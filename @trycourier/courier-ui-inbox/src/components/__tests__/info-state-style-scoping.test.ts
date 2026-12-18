@@ -56,9 +56,11 @@ describe("CourierInfoState style scoping (C-18926)", () => {
     // Sanity check: the rules genuinely reference `.container`.
     expect(css).toContain(".container");
 
-    // Remove every properly-scoped occurrence; if a bare `.container` (the
-    // leaking selector) remains, the styles can still escape the component.
-    const stripped = css.split(`${CourierInfoState.id} .container`).join("");
+    // Remove every properly-scoped occurrence (the tag, optionally narrowed to
+    // one instance); if a bare `.container` (the leaking selector) remains, the
+    // styles can still escape the component.
+    const scoped = new RegExp(`${CourierInfoState.id}(:where\\([^)]*\\))? \\.container`, "g");
+    const stripped = css.replace(scoped, "");
     expect(stripped).not.toContain(".container");
   });
 
@@ -66,5 +68,40 @@ describe("CourierInfoState style scoping (C-18926)", () => {
     const css = getInjectedCss();
     expect(css).not.toContain(":host");
   });
+
+  it("keeps each instance's title look to itself", () => {
+    // Two info states on one page, e.g. a light inbox and a dark one.
+    const light = new CourierInfoState({
+      title: { text: "No messages", textColor: "#171717" },
+      button: { mode: "light", text: "Retry" },
+    });
+    const dark = new CourierInfoState({
+      title: { text: "No messages", textColor: "#FFFFFF" },
+      button: { mode: "dark", text: "Retry" },
+    });
+    document.body.append(light, dark);
+    light.build(undefined);
+    dark.build(undefined);
+
+    expect(titleColor(light)).toBe("#171717");
+    expect(titleColor(dark)).toBe("#FFFFFF");
+
+    light.remove();
+    dark.remove();
+  });
+
+  /** The title color from the last stylesheet rule that matches the instance's title. */
+  function titleColor(state: CourierInfoState): string | undefined {
+    const title = state.querySelector("h2")!;
+    let color: string | undefined;
+    for (const sheet of Array.from(document.styleSheets)) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (rule instanceof CSSStyleRule && title.matches(rule.selectorText)) {
+          color = rule.style.getPropertyValue("color") || color;
+        }
+      }
+    }
+    return color;
+  }
 
 });
