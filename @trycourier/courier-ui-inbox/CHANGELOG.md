@@ -1,5 +1,12 @@
 # @trycourier/courier-ui-inbox
 
+## 2.7.10
+
+### Patch Changes
+
+- Updated dependencies [[`464d36d`](https://github.com/trycourier/courier-web/commit/464d36deeef207bd3e16e8ad72170eae379b154d)]:
+  - @trycourier/courier-js@3.7.5
+
 ## 2.7.9
 
 ### Patch Changes
