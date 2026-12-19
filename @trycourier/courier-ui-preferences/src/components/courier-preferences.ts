@@ -16,6 +16,14 @@ import { THEME_SCOPE_ATTRIBUTE, acquireScopedStyle, getThemeScope, releaseScoped
 
 const STYLE_ID = 'courier-preferences';
 
+/**
+ * Section and topic styles the element holds for as long as it's mounted. A load
+ * can swap the sections for the skeleton and bring them back after an await. If
+ * the children's styles were let go in between, they'd come back at the end of
+ * `<head>`, after host CSS that has to stay later to win.
+ */
+const CHILD_STYLE_IDS = [CourierPreferencesSection.id, CourierPreferencesTopic.id];
+
 /** Convert a hex color (#rgb or #rrggbb) to "r, g, b" tuple. */
 function hexToRgbTuple(color: string): string {
   const raw = color.trim().replace(/^#/, '');
@@ -243,6 +251,9 @@ export class CourierPreferences extends CourierBaseElement {
     this._themeScope = getThemeScope(this._themeManager);
     this.setAttribute(THEME_SCOPE_ATTRIBUTE, this._themeScope);
     this._styleEl = acquireScopedStyle(STYLE_ID, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
+    for (const id of CHILD_STYLE_IDS) {
+      acquireScopedStyle(id, this._themeScope);
+    }
     this._setupThemeSubscription();
 
     this._authListener = Courier.shared.addAuthenticationListener(() => {
@@ -259,6 +270,9 @@ export class CourierPreferences extends CourierBaseElement {
     this._themeManager.cleanup();
     if (this._styleEl && this._themeScope) {
       releaseScopedStyle(STYLE_ID, this._themeScope);
+      for (const id of CHILD_STYLE_IDS) {
+        releaseScopedStyle(id, this._themeScope);
+      }
     }
     this._styleEl = undefined;
   }

@@ -90,6 +90,8 @@ export class CourierInbox extends CourierBaseElement {
   // State
   private _currentFeedId: string = defaultFeeds()[0].feedId;
   private _feedTabMap: Map<string, string> = new Map();
+  /** Counts tab loads, so a failure can tell whether a newer load has started since. */
+  private _tabLoadId = 0;
 
   /** Returns the current feed type. */
   get currentFeedId(): string {
@@ -595,11 +597,13 @@ export class CourierInbox extends CourierBaseElement {
 
     // Update components
     this._header?.tabs?.setSelectedTab(tabId);
+    const loadId = ++this._tabLoadId;
     this.reloadListForTab().catch((err) => {
-      // Loading the tab can fail (e.g. network). Show the list's error state, unless
-      // the user has moved on to another tab, instead of leaving the skeleton up.
+      // Loading the tab can fail (e.g. network). Show the list's error state instead
+      // of leaving the skeleton up, unless the user has moved on to another tab or a
+      // newer load (switching away and back) has replaced this one.
       Courier.shared.client?.options.logger?.error?.('Inbox failed to load tab', err);
-      if (this._currentTabId === tabId) {
+      if (loadId === this._tabLoadId && this._currentTabId === tabId) {
         this._list?.setError(err instanceof Error ? err : new Error(String(err)));
       }
     });
