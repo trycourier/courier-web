@@ -1,5 +1,10 @@
 #!/bin/bash
 
+# Stop at the first package that fails to build. The packages depend on each
+# other's dist/, so carrying on would only bury the real error under later ones,
+# and anything that runs this script needs a nonzero exit to notice.
+set -euo pipefail
+
 echo "Removing the following dist directories:"
 find ./@trycourier -type d -name dist -maxdepth 2 -print
 find ./@trycourier -type d -name dist -maxdepth 2 -exec rm -rf {} +

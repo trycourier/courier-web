@@ -1,6 +1,6 @@
-import { getClient } from './utils';
+import { describeLive, getClient } from './utils';
 
-describe('TokenClient', () => {
+describeLive('TokenClient', () => {
   const courierClient = getClient();
 
   it('should store token successfully', async () => {

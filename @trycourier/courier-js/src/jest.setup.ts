@@ -4,8 +4,10 @@ import '@jest/globals';
 import fetchMock from 'jest-fetch-mock';
 import crypto from 'crypto';
 
-// Load .env.test from this package dir only (courier-js/.env.test)
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+// Live-API suites read their credentials from the repo-root .env.test (copy
+// .env.test.example). In CI they come from secrets instead, and dotenv never
+// overrides a variable that is already set.
+dotenv.config({ path: path.resolve(__dirname, '../../../.env.test') });
 
 // Comment these lines in to print the environment variables for each test:
 // console.log('🔑 Environment variables:');

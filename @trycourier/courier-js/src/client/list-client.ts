@@ -10,7 +10,7 @@ export class ListClient extends Client {
    * @param listId - The ID of the list to subscribe to
    * @param clientKey - The client key for your Courier project
    * @returns Promise resolving when subscription is complete
-   * @see https://www.courier.com/docs/api-reference/lists/subscribe-user-profile-to-list
+   * @see https://www.courier.com/docs/api-reference/lists/subscribe-a-user-profile-to-a-list
    */
   public async putSubscription(props: { listId: string; clientKey: string; }): Promise<void> {
     this.options.logger.warn('Courier Warning: The clientKey parameter in putSubscription is deprecated and will be removed in a future release.');
@@ -32,7 +32,7 @@ export class ListClient extends Client {
    * @param listId - The ID of the list to unsubscribe from
    * @param clientKey - The client key for your Courier project
    * @returns Promise resolving when unsubscription is complete
-   * @see https://www.courier.com/docs/api-reference/lists/unsubscribe-user-profile-from-list
+   * @see https://www.courier.com/docs/api-reference/lists/unsubscribe-a-user-profile-from-a-list
    */
   public async deleteSubscription(props: { listId: string; clientKey: string; }): Promise<void> {
     this.options.logger.warn('Courier Warning: The clientKey parameter in deleteSubscription is deprecated and will be removed in a future release.');
