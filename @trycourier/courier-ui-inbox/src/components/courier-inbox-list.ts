@@ -255,7 +255,7 @@ export class CourierInboxList extends CourierBaseElement {
   }
 
   public refreshInfoStateThemes() {
-    this._emptyContainer?.updateStyles(this.errorProps);
+    this._errorContainer?.updateStyles(this.errorProps);
     this._emptyContainer?.updateStyles(this.emptyProps);
   }
 
