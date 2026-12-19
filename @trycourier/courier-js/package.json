@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-js",
-  "version": "3.7.4",
+  "version": "3.7.5",
   "description": "Browser API client for Courier in-app notifications: inbox messages, user preferences, and real-time updates. Powers Courier's React, Vue, Angular, and Web Components SDKs.",
   "exports": {
     ".": {
