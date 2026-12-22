@@ -206,3 +206,154 @@ describe("A failed reload of one tab", () => {
   });
 
 });
+
+describe("A reload that overlaps something else", () => {
+
+  type Load = { user: string, archived: boolean, resolve: (ids: string[]) => void, reject: () => void };
+  let loads: Load[];
+
+  /** Sign a user in. Each request then waits in `loads` for the test to answer it. */
+  function signInAs(userId: string, jwt = `${userId}-jwt`) {
+    Courier.shared.signIn({ userId, jwt });
+    jest.spyOn(Courier.shared.client!.options.logger, "error").mockImplementation(() => {});
+  }
+
+  function shown(inbox: CourierInbox): string {
+    return inbox.querySelector("courier-inbox-list")?.textContent ?? "";
+  }
+
+  function rows(inbox: CourierInbox): number {
+    return inbox.querySelectorAll("courier-inbox-list courier-inbox-list-item").length;
+  }
+
+  function skeleton(inbox: CourierInbox): Element | null {
+    return inbox.querySelector("courier-inbox-list courier-inbox-skeleton-list");
+  }
+
+  /** Answer every waiting request with one message per tab, titled after the user it's for. */
+  async function answerAll() {
+    loads.splice(0).forEach(load => load.resolve([`${load.user}-${load.archived ? "archived" : "inbox"}`]));
+    await settle();
+  }
+
+  async function failAll() {
+    loads.splice(0).forEach(load => load.reject());
+    await settle();
+  }
+
+  beforeEach(() => {
+    loads = [];
+    jest.spyOn(CourierInboxDatastore.shared, "listenForUpdates").mockResolvedValue();
+
+    signInAs("setup");
+    const inboxClient = Object.getPrototypeOf(Courier.shared.client!.inbox);
+    jest.spyOn(inboxClient, "getMessages").mockImplementation(function (this: any, props: any) {
+      return new Promise((resolve, reject) => {
+        loads.push({
+          user: this.options.userId,
+          archived: Boolean(props?.filter?.archived),
+          resolve: ids => resolve({
+            data: {
+              unreadCount: ids.length,
+              messages: { nodes: ids.map(id => ({ messageId: id, title: id })), pageInfo: { hasNextPage: false } },
+            },
+          }),
+          reject: () => reject(new Error("Network down")),
+        });
+      });
+    });
+    Courier.shared.signOut();
+  });
+
+  it("keeps the messages on screen when a reload after renewing the token fails", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    await answerAll();
+    expect(rows(inbox)).toBe(1);
+
+    signInAs("ann", "renewed-jwt");
+    await failAll();
+
+    expect(unhandled).toEqual([]);
+    expect(errorState(inbox)).toBeNull();
+    expect(rows(inbox)).toBe(1);
+  });
+
+  it("never shows the previous user's messages when the next user's reload fails", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    await answerAll();
+    expect(shown(inbox)).toContain("ann-inbox");
+
+    signInAs("bob");
+    expect(skeleton(inbox)).not.toBeNull();
+    await failAll();
+    expect(errorState(inbox)?.textContent).toContain("Network down");
+
+    // Opening the archive, and coming back, fetches rather than serving ann's copy.
+    inbox.selectFeed("archive_feed");
+    expect(shown(inbox)).not.toContain("ann");
+    await answerAll();
+    inbox.selectFeed("inbox_feed");
+    expect(shown(inbox)).not.toContain("ann");
+    await answerAll();
+    expect(shown(inbox)).toContain("bob-inbox");
+  });
+
+  it("drops the previous user's response when it arrives after the next user's", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    const annLoads = loads.splice(0);
+
+    signInAs("bob");
+    await answerAll();
+    annLoads.forEach(load => load.resolve(["ann-late"]));
+    await settle();
+
+    expect(shown(inbox)).toContain("bob-inbox");
+    expect(shown(inbox)).not.toContain("ann");
+  });
+
+  it("reloads datasets the host registered besides the inbox's own tabs", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    CourierInboxDatastore.shared.registerFeeds([
+      ...inbox.getFeeds(),
+      { feedId: "extra", title: "Extra", tabs: [{ datasetId: "extra", title: "Extra", filter: { tags: ["extra"] } }] },
+    ]);
+    void CourierInboxDatastore.shared.load({ canUseCache: false });
+    await answerAll();
+    expect(CourierInboxDatastore.shared.getDatasetById("extra")?.messages).toHaveLength(1);
+
+    signInAs("bob");
+    expect(CourierInboxDatastore.shared.getDatasetById("extra")?.messages).toEqual([]);
+    expect(CourierInboxDatastore.shared.getDatasetById("extra")?.unreadCount).toBe(0);
+    await answerAll();
+
+    expect(CourierInboxDatastore.shared.getDatasetById("extra")?.messages.map(m => m.messageId)).toEqual(["bob-inbox"]);
+  });
+
+  it("shows the error state when refresh() replaces another load and both fail", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    const refreshed = inbox.refresh();
+    await Promise.all([expect(refreshed).rejects.toThrow("Network down"), failAll()]);
+    await settle();
+
+    expect(unhandled).toEqual([]);
+    expect(skeleton(inbox)).toBeNull();
+    expect(errorState(inbox)?.textContent).toContain("Network down");
+  });
+
+  it("leaves preview data alone when a live load it replaced fails", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    inbox.setPreviewData([]);
+    await failAll();
+
+    expect(unhandled).toEqual([]);
+    expect(errorState(inbox)?.textContent).toContain("No Messages");
+    expect(errorState(inbox)?.textContent).not.toContain("Network down");
+  });
+
+});

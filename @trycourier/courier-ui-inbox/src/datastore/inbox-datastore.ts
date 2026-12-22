@@ -4,6 +4,7 @@ import { CourierInboxDatasetFilter, CourierInboxFeed, InboxDataSet } from "../ty
 import { CourierInboxDataset } from "./inbox-dataset";
 import { CourierInboxDataStoreListener } from "./datastore-listener";
 import { copyInboxDataSet, copyMessage } from "../utils/utils";
+import { getSessionKey } from "../utils/session-key";
 
 /**
  * Snapshot of a single dataset's state for rollback purposes
@@ -50,6 +51,9 @@ export class CourierInboxDatastore {
    * given its ID and propagate those mutations to individual datasets.
    */
   private _globalMessages = new Map<string, InboxMessage>();
+
+  /** Whose messages the datasets hold. See getSessionKey. */
+  private _sessionKey?: string;
 
   /** Access CourierInboxDatastore through {@link CourierInboxDatastore.shared} */
   private constructor() { }
@@ -209,6 +213,8 @@ export class CourierInboxDatastore {
     if (Object.keys(filtersMap).length === 0) {
       return;
     }
+
+    this.resetIfUserChanged();
 
     const counts = await client.inbox.getUnreadCounts(filtersMap);
 
@@ -583,6 +589,8 @@ export class CourierInboxDatastore {
       throw new Error('[Datastore] User is not signed in');
     }
 
+    this.resetIfUserChanged();
+
     const canUseCache = props?.canUseCache ?? true;
 
     if (props?.datasetIds) {
@@ -599,6 +607,23 @@ export class CourierInboxDatastore {
       canUseCache,
       datasets: Array.from(this._datasets.values()),
     });
+  }
+
+  /**
+   * Drop what was loaded for a previous user, so a load that fails can't leave their
+   * messages in a dataset. Renewing the same user's token keeps everything.
+   */
+  private resetIfUserChanged(): void {
+    const sessionKey = getSessionKey();
+    const userChanged = this._sessionKey !== undefined && this._sessionKey !== sessionKey;
+    this._sessionKey = sessionKey;
+
+    if (userChanged) {
+      this._globalMessages.clear();
+      for (const dataset of this._datasets.values()) {
+        dataset.reset();
+      }
+    }
   }
 
   private async loadDatasets(props: { canUseCache: boolean, datasets: CourierInboxDataset[] }): Promise<void> {

@@ -214,6 +214,11 @@ export class CourierInboxList extends CourierBaseElement {
     this.render();
   }
 
+  /** Whether messages are on screen, rather than the loading, empty or error state. */
+  public get isShowingMessages(): boolean {
+    return !this._error && !this._isLoading && this._messages.length > 0;
+  }
+
   public setError(error: Error | null): void {
     this._error = error;
     this._isLoading = false;
