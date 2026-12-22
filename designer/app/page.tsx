@@ -146,6 +146,8 @@ function HomeContent() {
     router.replace(newUrl, { scroll: false });
   }, [searchParams, pathname, router]);
 
+  const switchToProduction = () => updateUrlParams('env', DEFAULT_API_ENVIRONMENT, DEFAULT_API_ENVIRONMENT);
+
   // Wrapper functions that update both state and URL
   const setActiveLeftTab = useCallback((tab: LeftTab) => {
     setActiveLeftTabState(tab);
@@ -491,10 +493,10 @@ function HomeContent() {
       ) : environmentStatus === 'unavailable' ? (
         <EnvironmentUnavailable
           environment={apiEnvironment}
-          onUseProduction={() => updateUrlParams('env', DEFAULT_API_ENVIRONMENT, DEFAULT_API_ENVIRONMENT)}
+          onUseProduction={switchToProduction}
         />
       ) : (
-      <CourierAuth apiUrls={shouldPassApiUrls ? apiUrls : undefined} overrideUserId={overrideUserId} tenantId={tenantId} apiKey={overrideApiKey} onClearApiKey={clearApiKey}>
+      <CourierAuth apiUrls={shouldPassApiUrls ? apiUrls : undefined} overrideUserId={overrideUserId} tenantId={tenantId} apiKey={overrideApiKey} onClearApiKey={clearApiKey} onUseProduction={apiEnvironment === DEFAULT_API_ENVIRONMENT ? undefined : switchToProduction}>
         {({ userId, onClearUser }) => (
           <div className="flex flex-1 overflow-hidden">
             {/* Left Panel - Hidden on mobile, shown on desktop */}

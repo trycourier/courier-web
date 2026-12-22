@@ -52,6 +52,11 @@ interface CourierAuthProps {
   apiKey?: string;
   /** Clears the saved `apiKey`. The error screen offers it when sign-in with that key fails. */
   onClearApiKey?: () => void;
+  /**
+   * Switches to production. The error screen offers it, because it can hide the
+   * settings, and the server's key doesn't work for every environment.
+   */
+  onUseProduction?: () => void;
   hideLoadingState?: boolean;
   /** localStorage key for the anonymous user id (default: inbox demo). Use `COURIER_TESTS_USER_ID_STORAGE_KEY` on /tests. */
   userIdStorageKey?: string;
@@ -69,6 +74,7 @@ export function CourierAuth({
   tenantId,
   apiKey,
   onClearApiKey,
+  onUseProduction,
   hideLoadingState,
   userIdStorageKey = COURIER_DEMO_USER_ID_STORAGE_KEY,
   skipJwtInitialization = false,
@@ -222,18 +228,20 @@ export function CourierAuth({
         <Alert variant="destructive" className="max-w-md">
           <AlertDescription>
             {error}
-            {apiKey && onClearApiKey && (
-              // The override lives in sessionStorage, so a bad key would otherwise
-              // persist across reloads with no way back to the settings.
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={onClearApiKey}
-              >
-                Clear API key override and retry
-              </Button>
-            )}
+            <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
+              {apiKey && onClearApiKey && (
+                // The override lives in sessionStorage, so a bad key would otherwise
+                // persist across reloads with no way back to the settings.
+                <Button variant="outline" size="sm" onClick={onClearApiKey}>
+                  Clear API key override and retry
+                </Button>
+              )}
+              {onUseProduction && (
+                <Button variant="outline" size="sm" onClick={onUseProduction}>
+                  Use production
+                </Button>
+              )}
+            </div>
           </AlertDescription>
         </Alert>
       </div>

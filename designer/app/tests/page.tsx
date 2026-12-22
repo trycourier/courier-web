@@ -371,9 +371,9 @@ function TestsPageContent() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [sessionForm, testEnv, pathname, router, searchParams]);
 
-  const handleRunControlsReady = useCallback((controls: { runAllTests: () => Promise<void> }) => {
-    runAllRef.current = controls.runAllTests;
-    setControlsReady(true);
+  const handleRunControlsReady = useCallback((controls: { runAllTests: () => Promise<void> } | null) => {
+    runAllRef.current = controls?.runAllTests ?? null;
+    setControlsReady(controls !== null);
   }, []);
 
   const handleRegisterApplyShared = useCallback((fn: (values: TestsSharedFieldValues) => void) => {
@@ -508,7 +508,7 @@ function TestsPageContent() {
           <Button
             variant="outline"
             size="sm"
-            disabled={!controlsReady || batchRunning}
+            disabled={environmentStatus !== 'ready' || !controlsReady || batchRunning}
             onClick={handleRunAll}
             className="shrink-0 gap-1.5"
           >
@@ -533,6 +533,7 @@ function TestsPageContent() {
         apiUrls={committedApiUrls}
         apiKey={sessionCommitted.apiKey.trim() || undefined}
         onClearApiKey={() => writeSessionApiKey(undefined, committedKeyScope)}
+        onUseProduction={testEnv === 'production' ? undefined : () => handleTestEnvChange('production')}
         overrideUserId={sessionCommitted.userId.trim() || undefined}
       >
         {({ userId }) => (
@@ -556,6 +557,7 @@ function TestsPageContent() {
                   authUserId={userId}
                   sharedFieldValues={sessionCommitted}
                   apiEnvironment={testEnv}
+                  apiUrls={committedApiUrls}
                   onRunControlsReady={handleRunControlsReady}
                   onBatchRunningChange={setBatchRunning}
                   onRegisterApplySharedDefaults={handleRegisterApplyShared}
