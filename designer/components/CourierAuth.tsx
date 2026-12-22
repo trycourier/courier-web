@@ -174,6 +174,9 @@ export function CourierAuth({
           return;
         }
         const errorMessage = err instanceof Error ? err.message : 'Failed to initialize Courier';
+        // Forget the earlier sign-in, so going back to its settings signs in again
+        // instead of counting as unchanged and leaving this error up.
+        setInitializedUserId(null);
         setError(errorMessage);
         setIsLoading(false);
         console.error('Error initializing Courier:', err);

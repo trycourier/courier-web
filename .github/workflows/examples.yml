@@ -25,6 +25,8 @@ jobs:
         run: yarn check-examples
         env:
           LOG_DIR: ${{ runner.temp }}/check-examples
+      - name: Test the designer app
+        run: yarn workspace designer run test
       # Lint isn't run here yet: designer has existing lint errors to clear first.
       - name: Build the designer app
         run: yarn workspace designer run build

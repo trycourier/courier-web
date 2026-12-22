@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useSearchParams, usePathname } from 'next/navigation';
+import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import { type CourierApiUrls } from "@trycourier/courier-react";
 import {
   type ApiEnvironment,
@@ -28,6 +28,7 @@ interface AdvancedTabProps {
 export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
+  const router = useRouter();
 
   // Load the internal environments so the switcher lists them (re-renders on arrival).
   useApiEnvironments();
@@ -40,7 +41,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
   const [inboxWebSocket, setInboxWebSocket] = useState(apiUrls.inbox.webSocket);
 
   // Follow the stored key when it changes (e.g. loaded after hydration).
-  const storedApiKey = useSessionApiKey();
+  const storedApiKey = useSessionApiKey({ env: apiEnvironment, courierRest: apiUrls.courier.rest });
   const [apiKey, setApiKey] = useState(storedApiKey ?? '');
   const [syncedApiKey, setSyncedApiKey] = useState(storedApiKey);
   if (storedApiKey !== syncedApiKey) {
@@ -92,8 +93,15 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     }
 
     // The key goes to sessionStorage, never the URL (history, shared links, analytics).
-    writeSessionApiKey(apiKey);
+    const persisted = writeSessionApiKey(apiKey, { env: selectedEnv, courierRest });
     params.delete('apiKey');
+
+    if (!persisted) {
+      // Storage is blocked, so a reload would lose the key. Navigate in place instead.
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      return;
+    }
 
     const basePath = '/inbox-demo';
     let path = pathname;

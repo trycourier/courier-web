@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test 'tests/*.test.mjs'"
+    "test": "node --test tests/api-key-scrub.test.mjs"
   },
   "dependencies": {
     "@codemirror/lang-json": "^6.0.2",

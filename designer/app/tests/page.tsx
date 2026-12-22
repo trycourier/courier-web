@@ -17,7 +17,12 @@ import {
 } from '@/components/CourierTestsTab';
 import { getPresetApiUrls } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
-import { readSessionApiKey, useSessionApiKey, writeSessionApiKey } from '@/app/lib/api-key-session';
+import {
+  readSessionApiKey,
+  useSessionApiKey,
+  writeSessionApiKey,
+  type ApiKeyScope,
+} from '@/app/lib/api-key-session';
 import {
   ArrowLeft as ArrowLeftBase,
   Loader2 as Loader2Base,
@@ -38,6 +43,12 @@ const X = XBase as React.ComponentType<any>;
 
 /** Matches inbox-demo left panel initial width; not resizable on this page. */
 const TESTS_LEFT_PANEL_WIDTH_PX = 400;
+
+/** The environment an API key saved on this page belongs to. */
+function apiKeyScope(env: TestApiEnvironment, form: TestsSharedFieldValues): ApiKeyScope {
+  const preset = getPresetApiUrls(env === 'custom' ? 'production' : env);
+  return { env, courierRest: (env === 'custom' && form.courierRest.trim()) || preset.courier.rest };
+}
 
 function SessionFormBootstrap({
   authUserId,
@@ -290,7 +301,7 @@ function TestsPageContent() {
 
   // Load internal environment URLs (staging/dev/…) from the config endpoint so
   // getPresetApiUrls resolves them; they're not stored in this public repo.
-  useApiEnvironments();
+  const environmentsLoaded = useApiEnvironments();
 
   const initialParsedRef = useRef<ReturnType<typeof parseTestsPageQuery> | null>(null);
   if (initialParsedRef.current === null) {
@@ -309,20 +320,22 @@ function TestsPageContent() {
   // first JWT request then already carries the override.
   const [sessionForm, setSessionForm] = useState<TestsSharedFieldValues>(() => ({
     ...initialParsedRef.current!.form,
-    apiKey: readSessionApiKey() ?? '',
+    apiKey: readSessionApiKey(apiKeyScope(initialParsedRef.current!.env, initialParsedRef.current!.form)) ?? '',
   }));
   const [sessionCommitted, setSessionCommitted] = useState<TestsSharedFieldValues>(() => ({
     ...initialParsedRef.current!.form,
-    apiKey: readSessionApiKey() ?? '',
+    apiKey: readSessionApiKey(apiKeyScope(initialParsedRef.current!.env, initialParsedRef.current!.form)) ?? '',
   }));
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Follow changes to the stored key made elsewhere (e.g. "Clear API key override").
-  const storedApiKey = useSessionApiKey() ?? '';
+  // Follow the stored key when it is cleared elsewhere ("Clear API key override") or when
+  // the environment changes, since a key only applies to the one it was saved for.
+  const storedApiKey = useSessionApiKey(apiKeyScope(testEnv, sessionCommitted)) ?? '';
   const [syncedApiKey, setSyncedApiKey] = useState(storedApiKey);
   if (storedApiKey !== syncedApiKey) {
     setSyncedApiKey(storedApiKey);
-    setSessionForm((prev) => ({ ...prev, apiKey: storedApiKey }));
+    // Keep a key that was typed but not saved yet.
+    setSessionForm((prev) => (prev.apiKey.trim() === syncedApiKey ? { ...prev, apiKey: storedApiKey } : prev));
     setSessionCommitted((prev) => ({ ...prev, apiKey: storedApiKey }));
   }
 
@@ -339,7 +352,7 @@ function TestsPageContent() {
     }
 
     const parsed = parseTestsPageQuery(searchParams);
-    const form = { ...parsed.form, apiKey: readSessionApiKey() ?? '' };
+    const form = { ...parsed.form, apiKey: readSessionApiKey(apiKeyScope(parsed.env, parsed.form)) ?? '' };
     setSessionForm(form);
     setTestEnv(parsed.env);
     setSessionCommitted(form);
@@ -376,10 +389,10 @@ function TestsPageContent() {
 
   const handleSaveSession = useCallback(() => {
     setSessionCommitted({ ...sessionForm });
-    writeSessionApiKey(sessionForm.apiKey);
+    writeSessionApiKey(sessionForm.apiKey, apiKeyScope(testEnv, sessionForm));
     applySharedRef.current?.(sessionForm);
     setIsMobileMenuOpen(false);
-  }, [sessionForm]);
+  }, [sessionForm, testEnv]);
 
   const updateSessionField = useCallback(<K extends keyof TestsSharedFieldValues>(key: K, value: TestsSharedFieldValues[K]) => {
     setSessionForm((prev) => ({ ...prev, [key]: value }));
@@ -400,7 +413,13 @@ function TestsPageContent() {
       };
     }
     return getPresetApiUrls(testEnv);
-  }, [testEnv, sessionCommitted.courierRest, sessionCommitted.courierGraphql, sessionCommitted.inboxGraphql, sessionCommitted.inboxWebSocket]);
+    // environmentsLoaded: internal URLs resolve to production until the config arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testEnv, environmentsLoaded, sessionCommitted.courierRest, sessionCommitted.courierGraphql, sessionCommitted.inboxGraphql, sessionCommitted.inboxWebSocket]);
+
+  // Don't sign in to production with an internal environment's key while its URLs load.
+  const isEnvironmentPending =
+    testEnv !== 'production' && testEnv !== 'production-eu' && testEnv !== 'custom' && !environmentsLoaded;
 
   const sessionFieldsProps: TestsSessionFieldsProps = {
     sessionForm,
@@ -495,6 +514,9 @@ function TestsPageContent() {
         </div>
       </header>
 
+      {isEnvironmentPending ? (
+        <div className="flex flex-1 items-center justify-center text-muted-foreground">Loading environment…</div>
+      ) : (
       <CourierAuth
         userIdStorageKey={COURIER_TESTS_USER_ID_STORAGE_KEY}
         apiUrls={committedApiUrls}
@@ -531,6 +553,7 @@ function TestsPageContent() {
           </div>
         )}
       </CourierAuth>
+      )}
     </div>
   );
 }

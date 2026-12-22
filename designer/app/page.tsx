@@ -118,7 +118,9 @@ function HomeContent() {
   const tenantId = searchParams.get('tenantId') || undefined;
 
   // API key override, kept in sessionStorage (never the URL). See app/lib/api-key-session.ts.
-  const overrideApiKey = useSessionApiKey();
+  // Advanced mode only, so a key saved on /tests doesn't silently apply to the plain demo.
+  const storedApiKey = useSessionApiKey({ env: apiEnvironment, courierRest });
+  const overrideApiKey = isAdvancedMode ? storedApiKey : undefined;
   const brandId = searchParams.get('brandId') || undefined;
   const topicId = searchParams.get('topicId') || undefined;
   const clientKey = searchParams.get('clientKey') || undefined;
