@@ -40,9 +40,14 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
   const [inboxGraphql, setInboxGraphql] = useState(apiUrls.inbox.graphql);
   const [inboxWebSocket, setInboxWebSocket] = useState(apiUrls.inbox.webSocket);
 
+  const formApiUrls: ApiUrls = {
+    courier: { rest: courierRest, graphql: courierGraphql },
+    inbox: { graphql: inboxGraphql, webSocket: inboxWebSocket },
+  };
+
   // Follow the key stored for the environment selected here, so saving never moves one
   // environment's key to another. Also picks up a key that loads after hydration.
-  const storedApiKey = useSessionApiKey({ env: selectedEnv, courierRest }) ?? '';
+  const storedApiKey = useSessionApiKey({ env: selectedEnv, apiUrls: formApiUrls }) ?? '';
   // What the user typed and hasn't saved; null shows the stored key.
   const [apiKeyDraft, setApiKeyDraft] = useState<string | null>(null);
   const apiKey = apiKeyDraft ?? storedApiKey;
@@ -84,7 +89,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     }
 
     // The key goes to sessionStorage, never the URL (history, shared links, analytics).
-    const persisted = writeSessionApiKey(apiKey, { env: selectedEnv, courierRest });
+    const persisted = writeSessionApiKey(apiKey, { env: selectedEnv, apiUrls: formApiUrls });
     params.delete('apiKey');
     setApiKeyDraft(null);
 
@@ -287,7 +292,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="courier-graphql"
                     type="text"
                     value={courierGraphql}
-                    onChange={(e) => setCourierGraphql(e.target.value)}
+                    onChange={(e) => {
+                      setCourierGraphql(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="https://api.courier.com/client/q"
                     className="font-mono flex-1 min-w-0"
                   />
@@ -308,7 +316,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="inbox-graphql"
                     type="text"
                     value={inboxGraphql}
-                    onChange={(e) => setInboxGraphql(e.target.value)}
+                    onChange={(e) => {
+                      setInboxGraphql(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="https://inbox.courier.com/q"
                     className="font-mono flex-1 min-w-0"
                   />
@@ -325,7 +336,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="inbox-websocket"
                     type="text"
                     value={inboxWebSocket}
-                    onChange={(e) => setInboxWebSocket(e.target.value)}
+                    onChange={(e) => {
+                      setInboxWebSocket(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="wss://realtime.courier.io"
                     className="font-mono flex-1 min-w-0"
                   />

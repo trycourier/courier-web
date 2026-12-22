@@ -15,6 +15,7 @@ import {
   type TestApiEnvironment,
   type TestsSharedFieldValues,
 } from '@/components/CourierTestsTab';
+import { type CourierApiUrls } from '@trycourier/courier-react';
 import { getApiEnvironmentStatus, getPresetApiUrls } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
 import { EnvironmentUnavailable } from '@/components/EnvironmentUnavailable';
@@ -44,10 +45,33 @@ const X = XBase as React.ComponentType<any>;
 /** Matches inbox-demo left panel initial width; not resizable on this page. */
 const TESTS_LEFT_PANEL_WIDTH_PX = 400;
 
+/** The form fields that name a custom environment's hosts. */
+const CUSTOM_URL_FIELDS: ReadonlyArray<keyof TestsSharedFieldValues> = [
+  'courierRest',
+  'courierGraphql',
+  'inboxGraphql',
+  'inboxWebSocket',
+];
+
+/** The URLs the form selects. A custom environment uses production's for any it leaves empty. */
+function getFormApiUrls(env: TestApiEnvironment, form: TestsSharedFieldValues): CourierApiUrls {
+  if (env !== 'custom') return getPresetApiUrls(env);
+  const defaults = getPresetApiUrls('production');
+  return {
+    courier: {
+      rest: form.courierRest.trim() || defaults.courier.rest,
+      graphql: form.courierGraphql.trim() || defaults.courier.graphql,
+    },
+    inbox: {
+      graphql: form.inboxGraphql.trim() || defaults.inbox.graphql,
+      webSocket: form.inboxWebSocket.trim() || defaults.inbox.webSocket,
+    },
+  };
+}
+
 /** The environment an API key saved on this page belongs to. */
 function apiKeyScope(env: TestApiEnvironment, form: TestsSharedFieldValues): ApiKeyScope {
-  const preset = getPresetApiUrls(env === 'custom' ? 'production' : env);
-  return { env, courierRest: (env === 'custom' && form.courierRest.trim()) || preset.courier.rest };
+  return { env, apiUrls: getFormApiUrls(env, form) };
 }
 
 function SessionFormBootstrap({
@@ -398,7 +422,7 @@ function TestsPageContent() {
       return;
     }
     // A different custom host has its own key. Keep one the user typed, but not an emptied field.
-    if (key === 'courierRest') setApiKeyDraft((draft) => draft?.trim() ? draft : null);
+    if (CUSTOM_URL_FIELDS.includes(key)) setApiKeyDraft((draft) => draft?.trim() ? draft : null);
     setSessionForm((prev) => ({ ...prev, [key]: value }));
   }, [formKey]);
 
@@ -407,24 +431,12 @@ function TestsPageContent() {
     setApiKeyDraft((draft) => draft?.trim() ? draft : null);
   }, []);
 
-  const committedApiUrls = useMemo(() => {
-    if (testEnv === 'custom') {
-      const defaults = getPresetApiUrls('production');
-      return {
-        courier: {
-          rest: sessionCommitted.courierRest.trim() || defaults.courier.rest,
-          graphql: sessionCommitted.courierGraphql.trim() || defaults.courier.graphql,
-        },
-        inbox: {
-          graphql: sessionCommitted.inboxGraphql.trim() || defaults.inbox.graphql,
-          webSocket: sessionCommitted.inboxWebSocket.trim() || defaults.inbox.webSocket,
-        },
-      };
-    }
-    return getPresetApiUrls(testEnv);
+  const committedApiUrls = useMemo(
+    () => getFormApiUrls(testEnv, committedFields),
     // environmentsLoaded: internal URLs resolve to production until the config arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [testEnv, environmentsLoaded, sessionCommitted.courierRest, sessionCommitted.courierGraphql, sessionCommitted.inboxGraphql, sessionCommitted.inboxWebSocket]);
+    [testEnv, environmentsLoaded, committedFields],
+  );
 
   // Don't sign in to production with an internal environment's key while its URLs load,
   // or when they turn out not to be available.

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { apiKeyStorageKey } from './api-key-scrub';
+import { type CourierApiUrls } from '@trycourier/courier-react';
 import { type ApiEnvironment } from './api-urls';
 
 /**
@@ -17,10 +18,10 @@ import { type ApiEnvironment } from './api-urls';
  */
 const CHANGE_EVENT = 'courier-designer:apiKey-change';
 
-/** The environment a key belongs to. Custom environments are told apart by REST URL. */
+/** The environment a key belongs to. Custom environments are told apart by their URLs. */
 export interface ApiKeyScope {
   env: ApiEnvironment;
-  courierRest: string;
+  apiUrls: CourierApiUrls;
 }
 
 /** Holds keys by storage key when sessionStorage is blocked. Lost on reload. */

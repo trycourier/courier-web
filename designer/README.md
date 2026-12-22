@@ -23,7 +23,7 @@ Open [http://localhost:3000/inbox-demo](http://localhost:3000/inbox-demo). The a
 
 ## API key override
 
-Advanced mode (`?advanced=true`) and the tests page accept an API key that overrides the server's key for the current tab. It only applies to the environment it was saved for. It is kept in `sessionStorage` and never written to the URL, so it stays out of browser history, shared links and analytics. Old links that still carry `?apiKey=` are cleaned up by an inline script that runs before Google Tag Manager (`app/lib/api-key-scrub.js`). The browser's navigation timing entry still records the original URL, so treat any key that was ever put in a link as exposed and rotate it. If a saved key is rejected, the error screen offers to clear it.
+Advanced mode (`?advanced=true`) and the tests page accept an API key that overrides the server's key for the current tab. It only applies to the environment it was saved for, and for a custom environment, only to the exact set of URLs. It is kept in `sessionStorage` and never written to the URL, so it stays out of browser history, shared links and analytics. Old links that still carry `?apiKey=` are cleaned up by an inline script that runs before Google Tag Manager (`app/lib/api-key-scrub.js`). On the demo page it also turns on advanced mode, so the link's key still applies. The browser's navigation timing entry still records the original URL, so treat any key that was ever put in a link as exposed and rotate it. If a saved key is rejected, the error screen offers to clear it.
 
 ## Checks
 

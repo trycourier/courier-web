@@ -1,5 +1,5 @@
 import { type CourierApiUrls } from '@trycourier/courier-react';
-import { API_ENVIRONMENT_IDS, DEFAULT_COURIER_REST } from './api-key-scrub';
+import { API_ENVIRONMENT_IDS, PRODUCTION_API_URLS } from './api-key-scrub';
 
 type SearchParamsLike = {
   get(name: string): string | null;
@@ -22,16 +22,7 @@ const VALID_ENVIRONMENTS: ApiEnvironment[] = API_ENVIRONMENT_IDS;
  * this public repo.
  */
 export const API_ENVIRONMENT_PRESETS: Record<PublicApiEnvironment, Readonly<CourierApiUrls>> = {
-  production: {
-    courier: {
-      rest: DEFAULT_COURIER_REST,
-      graphql: 'https://api.courier.com/client/q',
-    },
-    inbox: {
-      graphql: 'https://inbox.courier.com/q',
-      webSocket: 'wss://realtime.courier.io',
-    },
-  },
+  production: PRODUCTION_API_URLS,
   'production-eu': {
     courier: {
       rest: 'https://api.eu.courier.com',

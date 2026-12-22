@@ -117,7 +117,8 @@ function HomeContent() {
 
   // API key override, kept in sessionStorage (never the URL). See app/lib/api-key-session.ts.
   // Advanced mode only, so a key saved on /tests doesn't silently apply to the plain demo.
-  const apiKeyScope = { env: apiEnvironment, courierRest };
+  // An old ?apiKey= link is switched to advanced mode, so its key still applies.
+  const apiKeyScope = { env: apiEnvironment, apiUrls };
   const storedApiKey = useSessionApiKey(apiKeyScope);
   const overrideApiKey = isAdvancedMode ? storedApiKey : undefined;
   const clearApiKey = () => writeSessionApiKey(undefined, apiKeyScope);
