@@ -17,7 +17,7 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20.x'
+          node-version-file: '.nvmrc'
           cache: 'yarn'
       - name: Setup yarn
         run: npm install -g yarn
@@ -26,3 +26,5 @@ jobs:
       - name: Build packages
         id: build
         run: yarn build-packages:ci
+      - name: Check every package's exports import by name from Node ESM
+        run: yarn verify-esm-exports

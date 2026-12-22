@@ -1,7 +1,7 @@
 import { correlationTag, issueUserToken, sendE2ECredentials, sendMessage, waitForTaggedInboxMessage } from './send-api';
-import { env, getClient } from './utils';
+import { describeLive, env, getClient } from './utils';
 
-describe('TrackingClient', () => {
+describeLive('TrackingClient', () => {
   const courierClient = getClient();
 
   it('should post inbound courier successfully', async () => {

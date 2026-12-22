@@ -41,7 +41,7 @@ describe("Shadow root mode", () => {
   it("exposes the unread count badge's shadow root", () => {
     const badge = new CourierUnreadCountBadge({
       themeBus: themeManager(),
-      location: 'inbox',
+      location: 'feed',
     });
 
     document.body.appendChild(badge);
@@ -50,7 +50,7 @@ describe("Shadow root mode", () => {
   });
 
   it("exposes the option menu's shadow root", () => {
-    const menu = new CourierInboxOptionMenu(themeManager(), false, [], 'inbox');
+    const menu = new CourierInboxOptionMenu(themeManager(), false, [], 'feed');
 
     document.body.appendChild(menu);
 

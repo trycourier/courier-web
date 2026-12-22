@@ -42,5 +42,12 @@ For a package `<pkg>` (e.g. `courier-ui-toast`):
 ## Ship
 
 1. Add a changeset — patch for default-value tweaks, minor for new theme properties (see [changesets](../changesets/SKILL.md)).
-2. Update docs: the component docs live in **mintlify-docs** (`sdk-libraries/courier-ui-inbox-web.mdx` covers inbox, toast, and preferences; theme types appear in `<Expandable>` blocks). Package READMEs between the `AUTO-GENERATED-OVERVIEW` markers are synced from mintlify-docs `sdk-libraries/readme-exports/` — never hand-edit those sections.
-3. Keep default-value changes and screenshots (light + dark) in the PR description so reviewers can see the before/after.
+2. Update [DESIGN.md](../../../DESIGN.md) in the same PR. A changed default or a new use of a token goes in the section that owns it (sections 1 to 5). If the change fixes something listed under section 6, Known drift, delete that entry. If it knowingly leaves the code short of a rule, add an entry there rather than softening the rule.
+3. Update the public theme reference, which is written by hand on the docs site, not generated from this repo. Each page has the full theme type and examples:
+   - Inbox: [Customize the inbox](https://www.courier.com/docs/in-app/customize-the-inbox#courierinboxtheme-reference) (`CourierInboxTheme`)
+   - Toast: [Customize toasts](https://www.courier.com/docs/in-app/customize-toasts#couriertoasttheme-reference) (`CourierToastTheme`)
+   - Preferences: [Customize the preference center](https://www.courier.com/docs/in-app/customize-preferences#courierpreferencestheme-reference) (`CourierPreferencesTheme`)
+
+   A new or renamed property needs a docs change before the release that ships it. Value-only changes need one only where the page quotes the old default.
+4. Package READMEs between the `AUTO-GENERATED-OVERVIEW` markers are synced from the docs site. Never hand-edit those sections.
+5. Keep default-value changes and screenshots (light + dark) in the PR description so reviewers can see the before/after.

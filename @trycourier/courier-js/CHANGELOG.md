@@ -1,5 +1,11 @@
 # @trycourier/courier-js
 
+## 3.7.5
+
+### Patch Changes
+
+- [#300](https://github.com/trycourier/courier-web/pull/300) [`464d36d`](https://github.com/trycourier/courier-web/commit/464d36deeef207bd3e16e8ad72170eae379b154d) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Point the public API key warning and the JWT and list subscription doc comments at API reference pages that exist
+
 ## 3.7.4
 
 ### Patch Changes
