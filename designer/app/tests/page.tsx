@@ -15,10 +15,10 @@ import {
   type TestApiEnvironment,
   type TestsSharedFieldValues,
 } from '@/components/CourierTestsTab';
-import { getPresetApiUrls } from '@/app/lib/api-urls';
+import { getApiEnvironmentStatus, getPresetApiUrls } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
+import { EnvironmentUnavailable } from '@/components/EnvironmentUnavailable';
 import {
-  readSessionApiKey,
   useSessionApiKey,
   writeSessionApiKey,
   type ApiKeyScope,
@@ -315,29 +315,26 @@ function TestsPageContent() {
   const [controlsReady, setControlsReady] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
   const [testEnv, setTestEnv] = useState<TestApiEnvironment>(() => initialParsedRef.current!.env);
-  // The API key is kept in sessionStorage, never the URL. This content renders only on
-  // the client (useSearchParams bails out of prerendering), so read it up front: the
-  // first JWT request then already carries the override.
-  const [sessionForm, setSessionForm] = useState<TestsSharedFieldValues>(() => ({
-    ...initialParsedRef.current!.form,
-    apiKey: readSessionApiKey(apiKeyScope(initialParsedRef.current!.env, initialParsedRef.current!.form)) ?? '',
-  }));
-  const [sessionCommitted, setSessionCommitted] = useState<TestsSharedFieldValues>(() => ({
-    ...initialParsedRef.current!.form,
-    apiKey: readSessionApiKey(apiKeyScope(initialParsedRef.current!.env, initialParsedRef.current!.form)) ?? '',
-  }));
+  const [sessionFields, setSessionForm] = useState<TestsSharedFieldValues>(() => initialParsedRef.current!.form);
+  const [committedFields, setSessionCommitted] = useState<TestsSharedFieldValues>(() => initialParsedRef.current!.form);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Follow the stored key when it is cleared elsewhere ("Clear API key override") or when
-  // the environment changes, since a key only applies to the one it was saved for.
-  const storedApiKey = useSessionApiKey(apiKeyScope(testEnv, sessionCommitted)) ?? '';
-  const [syncedApiKey, setSyncedApiKey] = useState(storedApiKey);
-  if (storedApiKey !== syncedApiKey) {
-    setSyncedApiKey(storedApiKey);
-    // Keep a key that was typed but not saved yet.
-    setSessionForm((prev) => (prev.apiKey.trim() === syncedApiKey ? { ...prev, apiKey: storedApiKey } : prev));
-    setSessionCommitted((prev) => ({ ...prev, apiKey: storedApiKey }));
-  }
+  // The API key is kept in sessionStorage, never the URL, and only applies to the environment
+  // it was saved for. So it is always read for the environment in use, not kept in the fields
+  // above. This content renders only on the client (useSearchParams bails out of
+  // prerendering), so the first JWT request already carries the override.
+  const committedKeyScope = apiKeyScope(testEnv, committedFields);
+  const committedKey = useSessionApiKey(committedKeyScope) ?? '';
+  const sessionCommitted = useMemo(() => ({ ...committedFields, apiKey: committedKey }), [committedFields, committedKey]);
+
+  // The form can name a custom host that isn't saved yet, so its key field follows that host.
+  // The draft is what the user typed and hasn't saved; null shows the saved key.
+  const formKey = useSessionApiKey(apiKeyScope(testEnv, sessionFields)) ?? '';
+  const [apiKeyDraft, setApiKeyDraft] = useState<string | null>(null);
+  const sessionForm = useMemo(
+    () => ({ ...sessionFields, apiKey: apiKeyDraft ?? formKey }),
+    [sessionFields, apiKeyDraft, formKey],
+  );
 
   useEffect(() => {
     const urlCanon = canonicalTestsQueryString(searchParams);
@@ -352,10 +349,10 @@ function TestsPageContent() {
     }
 
     const parsed = parseTestsPageQuery(searchParams);
-    const form = { ...parsed.form, apiKey: readSessionApiKey(apiKeyScope(parsed.env, parsed.form)) ?? '' };
-    setSessionForm(form);
+    setSessionForm(parsed.form);
+    setApiKeyDraft(null);
     setTestEnv(parsed.env);
-    setSessionCommitted(form);
+    setSessionCommitted(parsed.form);
     lastWrittenQueryRef.current = urlCanon;
   }, [searchParams]);
 
@@ -388,14 +385,26 @@ function TestsPageContent() {
   }, []);
 
   const handleSaveSession = useCallback(() => {
-    setSessionCommitted({ ...sessionForm });
+    setSessionCommitted(sessionForm);
     writeSessionApiKey(sessionForm.apiKey, apiKeyScope(testEnv, sessionForm));
+    setApiKeyDraft(null);
     applySharedRef.current?.(sessionForm);
     setIsMobileMenuOpen(false);
   }, [sessionForm, testEnv]);
 
   const updateSessionField = useCallback(<K extends keyof TestsSharedFieldValues>(key: K, value: TestsSharedFieldValues[K]) => {
+    if (key === 'apiKey') {
+      setApiKeyDraft(value === formKey ? null : (value as string));
+      return;
+    }
+    // A different custom host has its own key. Keep one the user typed, but not an emptied field.
+    if (key === 'courierRest') setApiKeyDraft((draft) => draft?.trim() ? draft : null);
     setSessionForm((prev) => ({ ...prev, [key]: value }));
+  }, [formKey]);
+
+  const handleTestEnvChange = useCallback((nextEnv: TestApiEnvironment) => {
+    setTestEnv(nextEnv);
+    setApiKeyDraft((draft) => draft?.trim() ? draft : null);
   }, []);
 
   const committedApiUrls = useMemo(() => {
@@ -417,16 +426,16 @@ function TestsPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [testEnv, environmentsLoaded, sessionCommitted.courierRest, sessionCommitted.courierGraphql, sessionCommitted.inboxGraphql, sessionCommitted.inboxWebSocket]);
 
-  // Don't sign in to production with an internal environment's key while its URLs load.
-  const isEnvironmentPending =
-    testEnv !== 'production' && testEnv !== 'production-eu' && testEnv !== 'custom' && !environmentsLoaded;
+  // Don't sign in to production with an internal environment's key while its URLs load,
+  // or when they turn out not to be available.
+  const environmentStatus = getApiEnvironmentStatus(testEnv, environmentsLoaded);
 
   const sessionFieldsProps: TestsSessionFieldsProps = {
     sessionForm,
     updateSessionField,
     onSaveSession: handleSaveSession,
     testEnv,
-    onTestEnvChange: setTestEnv,
+    onTestEnvChange: handleTestEnvChange,
   };
 
   return (
@@ -514,13 +523,16 @@ function TestsPageContent() {
         </div>
       </header>
 
-      {isEnvironmentPending ? (
+      {environmentStatus === 'loading' ? (
         <div className="flex flex-1 items-center justify-center text-muted-foreground">Loading environment…</div>
+      ) : environmentStatus === 'unavailable' ? (
+        <EnvironmentUnavailable environment={testEnv} onUseProduction={() => handleTestEnvChange('production')} />
       ) : (
       <CourierAuth
         userIdStorageKey={COURIER_TESTS_USER_ID_STORAGE_KEY}
         apiUrls={committedApiUrls}
         apiKey={sessionCommitted.apiKey.trim() || undefined}
+        onClearApiKey={() => writeSessionApiKey(undefined, committedKeyScope)}
         overrideUserId={sessionCommitted.userId.trim() || undefined}
       >
         {({ userId }) => (

@@ -10,7 +10,6 @@ import { CourierRepo } from "@/app/lib/courier-repo";
 import { API_ENVIRONMENT_PRESETS } from "@/app/lib/api-urls";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { writeSessionApiKey } from "@/app/lib/api-key-session";
 
 /** Inbox demo default user id persistence (main designer page). */
 export const COURIER_DEMO_USER_ID_STORAGE_KEY = 'courier_user_id';
@@ -51,6 +50,8 @@ interface CourierAuthProps {
    */
   tenantId?: string;
   apiKey?: string;
+  /** Clears the saved `apiKey`. The error screen offers it when sign-in with that key fails. */
+  onClearApiKey?: () => void;
   hideLoadingState?: boolean;
   /** localStorage key for the anonymous user id (default: inbox demo). Use `COURIER_TESTS_USER_ID_STORAGE_KEY` on /tests. */
   userIdStorageKey?: string;
@@ -67,6 +68,7 @@ export function CourierAuth({
   overrideUserId,
   tenantId,
   apiKey,
+  onClearApiKey,
   hideLoadingState,
   userIdStorageKey = COURIER_DEMO_USER_ID_STORAGE_KEY,
   skipJwtInitialization = false,
@@ -220,14 +222,14 @@ export function CourierAuth({
         <Alert variant="destructive" className="max-w-md">
           <AlertDescription>
             {error}
-            {apiKey && (
+            {apiKey && onClearApiKey && (
               // The override lives in sessionStorage, so a bad key would otherwise
               // persist across reloads with no way back to the settings.
               <Button
                 variant="outline"
                 size="sm"
                 className="mt-3"
-                onClick={() => writeSessionApiKey(undefined)}
+                onClick={onClearApiKey}
               >
                 Clear API key override and retry
               </Button>

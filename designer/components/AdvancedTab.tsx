@@ -40,14 +40,14 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
   const [inboxGraphql, setInboxGraphql] = useState(apiUrls.inbox.graphql);
   const [inboxWebSocket, setInboxWebSocket] = useState(apiUrls.inbox.webSocket);
 
-  // Follow the stored key when it changes (e.g. loaded after hydration).
-  const storedApiKey = useSessionApiKey({ env: apiEnvironment, courierRest: apiUrls.courier.rest });
-  const [apiKey, setApiKey] = useState(storedApiKey ?? '');
-  const [syncedApiKey, setSyncedApiKey] = useState(storedApiKey);
-  if (storedApiKey !== syncedApiKey) {
-    setSyncedApiKey(storedApiKey);
-    setApiKey(storedApiKey ?? '');
-  }
+  // Follow the key stored for the environment selected here, so saving never moves one
+  // environment's key to another. Also picks up a key that loads after hydration.
+  const storedApiKey = useSessionApiKey({ env: selectedEnv, courierRest }) ?? '';
+  // What the user typed and hasn't saved; null shows the stored key.
+  const [apiKeyDraft, setApiKeyDraft] = useState<string | null>(null);
+  const apiKey = apiKeyDraft ?? storedApiKey;
+  // Another environment or host has its own key. Keep one the user typed, but not an emptied field.
+  const keepTypedApiKey = () => setApiKeyDraft((draft) => (draft?.trim() ? draft : null));
   const isCustom = selectedEnv === 'custom';
 
   const handleSave = () => {
@@ -62,28 +62,19 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     if (isCustom) {
       const productionUrls = getPresetApiUrls('production');
 
-      if (courierRest !== productionUrls.courier.rest) {
-        params.set('courierRest', courierRest);
-      } else {
-        params.delete('courierRest');
-      }
-
-      if (courierGraphql !== productionUrls.courier.graphql) {
-        params.set('courierGraphql', courierGraphql);
-      } else {
-        params.delete('courierGraphql');
-      }
-
-      if (inboxGraphql !== productionUrls.inbox.graphql) {
-        params.set('inboxGraphql', inboxGraphql);
-      } else {
-        params.delete('inboxGraphql');
-      }
-
-      if (inboxWebSocket !== productionUrls.inbox.webSocket) {
-        params.set('inboxWebSocket', inboxWebSocket);
-      } else {
-        params.delete('inboxWebSocket');
+      const customUrls = {
+        courierRest: [courierRest, productionUrls.courier.rest],
+        courierGraphql: [courierGraphql, productionUrls.courier.graphql],
+        inboxGraphql: [inboxGraphql, productionUrls.inbox.graphql],
+        inboxWebSocket: [inboxWebSocket, productionUrls.inbox.webSocket],
+      };
+      for (const [param, [value, productionUrl]] of Object.entries(customUrls)) {
+        const url = value.trim();
+        if (url && url !== productionUrl) {
+          params.set(param, url);
+        } else {
+          params.delete(param);
+        }
       }
     } else {
       params.delete('courierRest');
@@ -95,6 +86,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     // The key goes to sessionStorage, never the URL (history, shared links, analytics).
     const persisted = writeSessionApiKey(apiKey, { env: selectedEnv, courierRest });
     params.delete('apiKey');
+    setApiKeyDraft(null);
 
     if (!persisted) {
       // Storage is blocked, so a reload would lose the key. Navigate in place instead.
@@ -121,7 +113,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     setCourierGraphql(preset.courier.graphql);
     setInboxGraphql(preset.inbox.graphql);
     setInboxWebSocket(preset.inbox.webSocket);
-    setApiKey('');
+    setApiKeyDraft('');
   };
 
   const hasChanges =
@@ -130,10 +122,11 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     courierGraphql !== apiUrls.courier.graphql ||
     inboxGraphql !== apiUrls.inbox.graphql ||
     inboxWebSocket !== apiUrls.inbox.webSocket ||
-    apiKey !== (storedApiKey ?? '');
+    apiKey !== storedApiKey;
 
   const handleEnvironmentChange = (nextEnv: ApiEnvironment) => {
     setSelectedEnv(nextEnv);
+    keepTypedApiKey();
 
     if (nextEnv === 'custom') {
       const productionUrls = getPresetApiUrls('production');
@@ -193,7 +186,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                 id="api-key"
                 type="text"
                 value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
+                onChange={(e) => setApiKeyDraft(e.target.value === storedApiKey ? null : e.target.value)}
                 placeholder="Your Courier API key"
                 className="font-mono flex-1 min-w-0"
               />
@@ -274,7 +267,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="courier-rest"
                     type="text"
                     value={courierRest}
-                    onChange={(e) => setCourierRest(e.target.value)}
+                    onChange={(e) => {
+                      setCourierRest(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="https://api.courier.com"
                     className="font-mono flex-1 min-w-0"
                   />

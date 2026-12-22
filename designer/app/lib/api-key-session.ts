@@ -1,8 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { API_KEY_STORAGE_KEY, parseStoredApiKey } from './api-key-scrub';
-import { API_ENVIRONMENT_PRESETS, resolveApiEnvironment, type ApiEnvironment } from './api-urls';
+import { apiKeyStorageKey } from './api-key-scrub';
+import { type ApiEnvironment } from './api-urls';
 
 /**
  * The optional API key override lives in sessionStorage, never in the URL.
@@ -12,8 +12,8 @@ import { API_ENVIRONMENT_PRESETS, resolveApiEnvironment, type ApiEnvironment } f
  * records. sessionStorage is per tab and is cleared when the tab closes.
  * Legacy ?apiKey= links are moved here by API_KEY_SCRUB_SCRIPT (app/layout.tsx).
  *
- * The key is stored with the environment it was saved for and only applies there,
- * so a staging key is never sent to production.
+ * Each environment has its own entry (see apiKeyStorageKey), and a key only
+ * applies to the environment it was saved for.
  */
 const CHANGE_EVENT = 'courier-designer:apiKey-change';
 
@@ -23,49 +23,39 @@ export interface ApiKeyScope {
   courierRest: string;
 }
 
-/** Holds the stored value when sessionStorage is blocked. Lost on reload. */
-let memoryValue: string | null = null;
+/** Holds keys by storage key when sessionStorage is blocked. Lost on reload. */
+const memoryKeys = new Map<string, string>();
 
-function readRaw(): string | null {
-  if (memoryValue !== null) return memoryValue;
-  try {
-    return window.sessionStorage.getItem(API_KEY_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function readSessionApiKey({ env, courierRest }: ApiKeyScope): string | undefined {
+function readSessionApiKey(scope: ApiKeyScope): string | undefined {
   if (typeof window === 'undefined') return undefined;
-  const stored = parseStoredApiKey(readRaw());
-  if (!stored || resolveApiEnvironment(stored.env ?? null) !== env) return undefined;
-  if (env === 'custom') {
-    const storedRest = stored.courierRest?.trim() || API_ENVIRONMENT_PRESETS.production.courier.rest;
-    if (storedRest !== courierRest) return undefined;
+  const storageKey = apiKeyStorageKey(scope);
+  const inMemory = memoryKeys.get(storageKey);
+  if (inMemory) return inMemory;
+  try {
+    return window.sessionStorage.getItem(storageKey) || undefined;
+  } catch {
+    return undefined;
   }
-  return stored.key;
 }
 
 /**
- * Saves the override for one environment, or clears it when the value is empty.
- * Returns false if the browser blocked sessionStorage: the key then works on this
- * page but does not survive a reload.
+ * Saves the override for one environment, or clears that environment's key when the
+ * value is empty. Returns false if the browser blocked sessionStorage and a reload would
+ * lose a key, this one or another environment's: they then work on this page only.
  */
-export function writeSessionApiKey(value: string | undefined, scope?: ApiKeyScope): boolean {
+export function writeSessionApiKey(value: string | undefined, scope: ApiKeyScope): boolean {
   if (typeof window === 'undefined') return false;
   const key = value?.trim();
-  const raw = key ? JSON.stringify({ key, ...scope }) : null;
-  let persisted = true;
-  memoryValue = null;
+  const storageKey = apiKeyStorageKey(scope);
+  memoryKeys.delete(storageKey);
   try {
-    if (raw) window.sessionStorage.setItem(API_KEY_STORAGE_KEY, raw);
-    else window.sessionStorage.removeItem(API_KEY_STORAGE_KEY);
+    if (key) window.sessionStorage.setItem(storageKey, key);
+    else window.sessionStorage.removeItem(storageKey);
   } catch {
-    memoryValue = raw;
-    persisted = !raw;
+    if (key) memoryKeys.set(storageKey, key);
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
-  return persisted;
+  return memoryKeys.size === 0;
 }
 
 function subscribe(onChange: () => void) {

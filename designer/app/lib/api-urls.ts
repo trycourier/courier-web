@@ -1,4 +1,5 @@
 import { type CourierApiUrls } from '@trycourier/courier-react';
+import { API_ENVIRONMENT_IDS, DEFAULT_COURIER_REST } from './api-key-scrub';
 
 type SearchParamsLike = {
   get(name: string): string | null;
@@ -9,7 +10,7 @@ type PublicApiEnvironment = 'production' | 'production-eu';
 
 export const DEFAULT_API_ENVIRONMENT: ApiEnvironment = 'production';
 
-const VALID_ENVIRONMENTS: ApiEnvironment[] = ['production', 'production-eu', 'staging', 'dev', 'custom'];
+const VALID_ENVIRONMENTS: ApiEnvironment[] = API_ENVIRONMENT_IDS;
 
 /**
  * Public, world-shippable environments — these URLs are already published in the
@@ -23,7 +24,7 @@ const VALID_ENVIRONMENTS: ApiEnvironment[] = ['production', 'production-eu', 'st
 export const API_ENVIRONMENT_PRESETS: Record<PublicApiEnvironment, Readonly<CourierApiUrls>> = {
   production: {
     courier: {
-      rest: 'https://api.courier.com',
+      rest: DEFAULT_COURIER_REST,
       graphql: 'https://api.courier.com/client/q',
     },
     inbox: {
@@ -101,6 +102,22 @@ export const loadInternalEnvironments = (): Promise<void> => {
   })();
 
   return internalEnvironmentsPromise;
+};
+
+/**
+ * Whether an environment's URLs are known. `getPresetApiUrls` falls back to
+ * production when they aren't, so check this before signing in: an internal
+ * environment's API key must not be sent to production.
+ *
+ * @param loaded what `useApiEnvironments` returned
+ */
+export const getApiEnvironmentStatus = (
+  env: ApiEnvironment,
+  loaded: boolean,
+): 'ready' | 'loading' | 'unavailable' => {
+  if (env === 'custom' || isPublicEnvironment(env)) return 'ready';
+  if (!loaded) return 'loading';
+  return findInternalEnvironment(env) ? 'ready' : 'unavailable';
 };
 
 export const resolveApiEnvironment = (value: string | null): ApiEnvironment =>
