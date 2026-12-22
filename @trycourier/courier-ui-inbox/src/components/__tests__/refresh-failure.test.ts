@@ -314,6 +314,44 @@ describe("A reload that overlaps something else", () => {
     expect(shown(inbox)).not.toContain("ann");
   });
 
+  it("ignores the previous user's unread count and failed actions when they arrive after the switch", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    await answerAll();
+
+    const annInbox = Courier.shared.client!.inbox;
+    let sendCounts!: (counts: Record<string, number>) => void;
+    jest.spyOn(annInbox, "getUnreadCounts").mockReturnValue(new Promise(resolve => { sendCounts = resolve; }));
+    let failActions!: () => void;
+    const failing = new Promise<never>((_, reject) => { failActions = () => reject(new Error("Network down")); });
+    jest.spyOn(annInbox, "read").mockReturnValue(failing);
+    jest.spyOn(annInbox, "batchOpen").mockReturnValue(failing);
+    jest.spyOn(annInbox, "click").mockReturnValue(failing);
+
+    const [message] = CourierInboxDatastore.shared.getDatasetById("all_messages")!.messages;
+    void CourierInboxDatastore.shared.loadUnreadCountsForTabs(["all_messages"]);
+    void CourierInboxDatastore.shared.readMessage({ message });
+    void CourierInboxDatastore.shared.openMessage({ message });
+    void (CourierInboxDatastore.shared as any).flushBatchOpen();
+    void CourierInboxDatastore.shared.clickMessage({ message: { ...message, trackingIds: { clickTrackingId: "t1" } } });
+    void CourierInboxDatastore.shared.clickMessageAction({ messageId: message.messageId, action: { data: { trackingId: "t2" } } });
+
+    expect(annInbox.read).toHaveBeenCalled();
+    expect(annInbox.batchOpen).toHaveBeenCalled();
+    expect(annInbox.click).toHaveBeenCalledTimes(2);
+
+    signInAs("bob");
+    await answerAll();
+    sendCounts({ all_messages: 42 });
+    failActions();
+    await settle();
+
+    const dataset = CourierInboxDatastore.shared.getDatasetById("all_messages");
+    expect(dataset?.messages.map(m => m.messageId)).toEqual(["bob-inbox"]);
+    expect(dataset?.unreadCount).toBe(1);
+    expect(shown(inbox)).toContain("bob-inbox");
+  });
+
   it("reloads datasets the host registered besides the inbox's own tabs", async () => {
     signInAs("ann");
     const inbox = await mountInbox();

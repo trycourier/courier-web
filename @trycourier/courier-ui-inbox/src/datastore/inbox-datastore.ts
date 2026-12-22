@@ -215,8 +215,14 @@ export class CourierInboxDatastore {
     }
 
     this.resetIfUserChanged();
+    const sessionKey = this._sessionKey;
 
     const counts = await client.inbox.getUnreadCounts(filtersMap);
+
+    // Another user's messages have started loading since. These counts aren't theirs.
+    if (this._sessionKey !== sessionKey) {
+      return;
+    }
 
     // Update datasets with the fetched counts
     for (const [tabId, count] of Object.entries(counts)) {
@@ -366,6 +372,8 @@ export class CourierInboxDatastore {
       chunks.push(messageIds.slice(i, i + maxSize));
     }
 
+    const sessionKey = this._sessionKey;
+
     try {
       await Promise.all(
         chunks.map(chunk => Courier.shared.client?.inbox.batchOpen(chunk))
@@ -375,9 +383,7 @@ export class CourierInboxDatastore {
         `[${CourierInboxDatastore.TAG}] Error batch opening messages:`, error
       );
 
-      this._listeners.forEach(listener => {
-        listener.events.onError?.(error as Error);
-      });
+      this.notifyError(error, sessionKey);
     }
   }
 
@@ -446,6 +452,8 @@ export class CourierInboxDatastore {
   public async clickMessage({ message }: { message: InboxMessage }): Promise<void> {
     // Clicking a message does not mutate it locally, but we still want error handling
     if (message.trackingIds?.clickTrackingId) {
+      const sessionKey = this._sessionKey;
+
       try {
         await Courier.shared.client?.inbox.click({
           messageId: message.messageId,
@@ -456,9 +464,7 @@ export class CourierInboxDatastore {
         Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error clicking message:`, error);
 
         // Notify listeners of error
-        this._listeners.forEach(listener => {
-          listener.events.onError?.(error as Error);
-        });
+        this.notifyError(error, sessionKey);
 
         // Do NOT re-throw - swallow the error
       }
@@ -481,14 +487,14 @@ export class CourierInboxDatastore {
       return;
     }
 
+    const sessionKey = this._sessionKey;
+
     try {
       await Courier.shared.client?.inbox.click({ messageId, trackingId });
     } catch (error) {
       Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error clicking message action:`, error);
 
-      this._listeners.forEach(listener => {
-        listener.events.onError?.(error as Error);
-      });
+      this.notifyError(error, sessionKey);
 
       // Do NOT re-throw - swallow the error
     }
@@ -933,18 +939,32 @@ export class CourierInboxDatastore {
     operation: () => Promise<T>
   ): Promise<T | void> {
     const snapshot = this.createDatastoreSnapshot();
+    const sessionKey = this._sessionKey;
 
     try {
       return await operation();
     } catch (error) {
       Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error during operation:`, error);
 
-      this.restoreDatastoreSnapshot(snapshot);
+      // If another user's messages have started loading since, the snapshot isn't theirs.
+      if (this._sessionKey === sessionKey) {
+        this.restoreDatastoreSnapshot(snapshot);
+      }
 
-      this._listeners.forEach(listener => {
-        listener.events.onError?.(error as Error);
-      });
+      this.notifyError(error, sessionKey);
     }
+  }
+
+  /**
+   * Tell listeners that a request failed, unless another user's messages have started
+   * loading since it was made. A listener shows the error in place of the list.
+   */
+  private notifyError(error: unknown, sessionKey: string | undefined): void {
+    if (this._sessionKey !== sessionKey) return;
+
+    this._listeners.forEach(listener => {
+      listener.events.onError?.(error as Error);
+    });
   }
 
   /**

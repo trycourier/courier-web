@@ -93,8 +93,6 @@ export class CourierInbox extends CourierBaseElement {
   private _feedTabMap: Map<string, string> = new Map();
   /** Counts tab loads, so a failure can tell whether a newer load has started since. */
   private _tabLoadId = 0;
-  /** Whose messages were last loaded. See getSessionKey. */
-  private _sessionKey?: string;
 
   /** Returns the current feed type. */
   get currentFeedId(): string {
@@ -154,6 +152,9 @@ export class CourierInbox extends CourierBaseElement {
   /** When true, render injected preview messages and skip all network/realtime + the shared datastore. */
   private _isPreview = false;
   private _previewDataSet?: InboxDataSet;
+
+  /** Whose messages were last loaded. See getSessionKey. */
+  private _sessionKey?: string;
 
   // Header
   private _header?: CourierInboxHeader;
@@ -603,19 +604,10 @@ export class CourierInbox extends CourierBaseElement {
       // of leaving the skeleton up, unless the user has moved on to another tab or a
       // newer load (switching away and back) has replaced this one.
       Courier.shared.client?.options.logger?.error?.('Inbox failed to load tab', err);
-      this.showLoadError({ loadId, tabId, err });
+      if (loadId === this._tabLoadId && this._currentTabId === tabId) {
+        this._list?.setError(err instanceof Error ? err : new Error(String(err)));
+      }
     });
-  }
-
-  /**
-   * Shows the list's error state for a load that failed, unless that would replace
-   * something better: another tab, a newer load, preview data, or messages already on
-   * screen (say, a reload after the host renewed the user's token).
-   */
-  private showLoadError({ loadId, tabId, err }: { loadId: number, tabId: string, err: unknown }) {
-    if (this._isPreview || loadId !== this._tabLoadId || this._currentTabId !== tabId) return;
-    if (this._list?.isShowingMessages) return;
-    this._list?.setError(err instanceof Error ? err : new Error(String(err)));
   }
 
   /**
@@ -784,7 +776,7 @@ export class CourierInbox extends CourierBaseElement {
   }
 
   /**
-   * Like {@link refresh}, for callers that don't await it. A failure is logged, and the tabs
+   * Like refresh(), for callers that don't await it. A failure is logged, and the tabs
    * that loaded still get their badges and realtime updates.
    */
   private refreshInBackground() {
@@ -802,8 +794,8 @@ export class CourierInbox extends CourierBaseElement {
   /**
    * Starts reloading every dataset in the shared datastore, including any the host registered
    * besides this inbox's tabs. Each loads on its own, so a failure (e.g. network) belongs to
-   * its tab: the list shows it only if that tab is on screen, and the others keep what they
-   * loaded.
+   * its tab: the list shows it only if that tab is on screen, no newer load has started
+   * since, and there are no messages to keep (say, after the host renewed the user's token).
    */
   private reloadDatasets(): Promise<void>[] {
     const sessionKey = getSessionKey();
@@ -815,7 +807,9 @@ export class CourierInbox extends CourierBaseElement {
       try {
         await CourierInboxDatastore.shared.load({ canUseCache: false, datasetIds: [tabId] });
       } catch (err) {
-        this.showLoadError({ loadId, tabId, err });
+        if (loadId === this._tabLoadId && this._currentTabId === tabId && !this._list?.isShowingMessages) {
+          this._list?.setError(err instanceof Error ? err : new Error(String(err)));
+        }
         throw err;
       }
     });
@@ -840,6 +834,9 @@ export class CourierInbox extends CourierBaseElement {
       this._previewDataSet = undefined;
       return;
     }
+
+    // The preview replaces any live load still running, so its failure isn't shown.
+    ++this._tabLoadId;
 
     // Detach from the shared datastore so live updates can't overwrite the preview.
     if (this._datastoreListener) {
