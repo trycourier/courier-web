@@ -1,4 +1,4 @@
-import { Courier, InboxMessage, InboxMessageEvent } from "@trycourier/courier-js";
+import { Courier, InboxClient, InboxMessage, InboxMessageEvent } from "@trycourier/courier-js";
 import { CourierInbox } from "../courier-inbox";
 import { CourierInboxDatastore } from "../../datastore/inbox-datastore";
 import { CourierInboxDataStoreListener } from "../../datastore/datastore-listener";
@@ -230,6 +230,79 @@ describe("A failed request while other changes are made", () => {
 
     expect(onScreen(inbox).messages).toEqual([row("new"), row("one")]);
     expect(datastore.getDatasetById("all_messages")!.unreadCount).toBe(2);
+  });
+
+  it("tells a host about a new message once", async () => {
+    await mountInbox([message("one")]);
+    const added: string[] = [];
+    const listener = new CourierInboxDataStoreListener({ onMessageAdd: ({ messageId }) => added.push(messageId) });
+    datastore.addDataStoreListener(listener);
+
+    datastore.readMessage({ message: messages()[0] });
+    (datastore as any).applyChange(() => datastore.addMessage(message("new")));
+    await answer.one("fails");
+
+    datastore.removeDataStoreListener(listener);
+    expect(added).toEqual(["new"]);
+  });
+
+  it("keeps what loads in the meantime", async () => {
+    let finishLoading!: () => void;
+    const inbox = await mountInbox([message("one")]);
+    datastore.registerFeeds(inbox.getFeeds());
+    jest.spyOn(Courier.shared.client!.inbox, "getMessages").mockImplementation(async props => {
+      const archived = Boolean(props?.filter?.archived);
+      if (archived) await new Promise<void>(resolve => { finishLoading = resolve; });
+      const nodes = archived ? [message("old", { archived: "2026-01-01T00:00:00Z" })] : [message("one")];
+      return { data: { unreadCount: 1, messages: { nodes, pageInfo: { hasNextPage: false } } } } as any;
+    });
+    await datastore.load({ canUseCache: false, datasetIds: ["all_messages"] });
+
+    datastore.archiveMessage({ message: messages()[0] });
+    inbox.selectFeed("archive_feed");
+    finishLoading();
+    await settle();
+    await answer.one("fails");
+
+    expect(onScreen(inbox)).toMatchObject({ messages: [row("old")], state: null });
+    expect(messages().map(({ messageId }) => messageId)).toEqual(["one"]);
+  });
+
+});
+
+describe("A failed request while the error state is up", () => {
+
+  async function mountFailedInbox(): Promise<CourierInbox> {
+    jest.spyOn(Courier.shared.client!.inbox, "getMessages").mockRejectedValue(NETWORK_DOWN);
+    const inbox = new CourierInbox();
+    document.body.appendChild(inbox);
+    await settle();
+    expect(onScreen(inbox).state).toBe(NETWORK_DOWN.message);
+    return inbox;
+  }
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["read all", () => datastore.readAllMessages()],
+    ["archive all", () => datastore.archiveAllMessages()],
+    ["archive read", () => datastore.archiveReadMessages()],
+  ])("leaves the error state and its Retry up: %s", async (_, act) => {
+    const inbox = await mountFailedInbox();
+    jest.spyOn(Courier.shared.client!.inbox, "archiveRead").mockRejectedValue(NETWORK_DOWN);
+
+    await act();
+
+    expect(onScreen(inbox)).toMatchObject({ loading: false, state: NETWORK_DOWN.message });
+  });
+
+  it("shows the skeleton, not the last user's error, once someone else signs in", async () => {
+    const inbox = await mountFailedInbox();
+
+    // On the prototype, because the inbox starts loading as soon as someone signs in.
+    jest.spyOn(InboxClient.prototype, "getMessages").mockReturnValue(new Promise(() => {}));
+    Courier.shared.signIn({ userId: "user-2", jwt: "test-jwt" });
+    await settle();
+
+    expect(onScreen(inbox)).toMatchObject({ loading: true, state: null });
   });
 
 });

@@ -53,6 +53,9 @@ export class CourierInboxDataset {
   private readonly _filter: CourierInboxDatasetFilter;
   private readonly _datastoreListeners: CourierInboxDataStoreListener[] = [];
 
+  /** While true, changes aren't reported to the listeners. See pauseEvents. */
+  private _eventsPaused: boolean = false;
+
   /**
    * The total unread count loaded before messages are fetched.
    * Used to show unread badge counts on tabs before the user clicks into them.
@@ -97,7 +100,7 @@ export class CourierInboxDataset {
    */
   public setUnreadCount(count: number): void {
     this.totalUnreadCount = count;
-    this._datastoreListeners.forEach(listener => {
+    this.notify(listener => {
       listener.events.onUnreadCountChange?.(count, this._id);
       listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
     });
@@ -131,7 +134,7 @@ export class CourierInboxDataset {
         this.totalUnreadCount += 1;
       }
 
-      this._datastoreListeners.forEach(listener => {
+      this.notify(listener => {
         listener.events.onMessageAdd?.(messageCopy, insertIndex, this._id);
         listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
         listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
@@ -181,7 +184,7 @@ export class CourierInboxDataset {
         this._messages.splice(index, 1, newMessage);
         this.totalUnreadCount += unreadChange;
 
-        this._datastoreListeners.forEach(listener => {
+        this.notify(listener => {
           listener.events.onMessageUpdate?.(newMessage, index, this._id);
           listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
           listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
@@ -219,7 +222,7 @@ export class CourierInboxDataset {
 
       this.totalUnreadCount += unreadChange;
 
-      this._datastoreListeners.forEach(listener => {
+      this.notify(listener => {
         listener.events.onMessageAdd?.(afterMessage, insertIndex, this._id);
         listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
         listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
@@ -245,7 +248,7 @@ export class CourierInboxDataset {
         this.totalUnreadCount -= 1;
       }
 
-      this._datastoreListeners.forEach(listener => {
+      this.notify(listener => {
         listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
         listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
       });
@@ -284,7 +287,7 @@ export class CourierInboxDataset {
         this.totalUnreadCount -= 1;
       }
 
-      this._datastoreListeners.forEach(listener => {
+      this.notify(listener => {
         listener.events.onMessageRemove?.(message, indexToRemove, this._id);
         listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
         listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
@@ -313,11 +316,7 @@ export class CourierInboxDataset {
     this._lastPaginationCursor = undefined;
     this._firstFetchComplete = false;
 
-    this._datastoreListeners.forEach(listener => {
-      listener.events.onDataSetChange?.(this.toInboxDataset());
-      listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
-      listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
-    });
+    this.notifyDataSetChange();
   }
 
   /**
@@ -334,14 +333,17 @@ export class CourierInboxDataset {
     return this._firstFetchComplete;
   }
 
-  async loadDataset(canUseCache: boolean): Promise<void> {
+  /**
+   * Fetch the first page.
+   *
+   * @param canUseCache whether messages that already loaded will do
+   * @param commit runs the change that puts the response in the dataset, so the caller can
+   * keep it to run again
+   */
+  async loadDataset(canUseCache: boolean, commit: (change: () => void) => void = change => change()): Promise<void> {
     // Returned cached data if it's requested and available
     if (canUseCache && this._firstFetchComplete) {
-      this._datastoreListeners.forEach(listener => {
-        listener.events.onDataSetChange?.(this.toInboxDataset());
-        listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
-        listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
-      });
+      this.notifyDataSetChange();
       return;
     }
 
@@ -357,20 +359,22 @@ export class CourierInboxDataset {
     this._appliedGeneration = generation;
 
     // Unpack response and call listeners
-    this._messages = [...fetchedDataset.messages];
-    this.totalUnreadCount = fetchedDataset.unreadCount;
-    this._hasNextPage = fetchedDataset.canPaginate;
-    this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
-    this._firstFetchComplete = true;
-
-    this._datastoreListeners.forEach(listener => {
-      listener.events.onDataSetChange?.(this.toInboxDataset());
-      listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
-      listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
+    commit(() => {
+      this._messages = [...fetchedDataset.messages];
+      this.totalUnreadCount = fetchedDataset.unreadCount;
+      this._hasNextPage = fetchedDataset.canPaginate;
+      this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
+      this._firstFetchComplete = true;
+      this.notifyDataSetChange();
     });
   }
 
-  async fetchNextPageOfMessages(): Promise<InboxDataSet | null> {
+  /**
+   * Fetch the next page, if there is one.
+   *
+   * @param commit see loadDataset
+   */
+  async fetchNextPageOfMessages(commit: (change: () => void) => void = change => change()): Promise<InboxDataSet | null> {
     if (this._nextPageFetch) {
       return this._nextPageFetch;
     }
@@ -379,7 +383,7 @@ export class CourierInboxDataset {
       return null;
     }
 
-    const pageFetch = this.fetchAndAppendNextPage(this._loadGeneration);
+    const pageFetch = this.fetchAndAppendNextPage(this._loadGeneration, commit);
     this._nextPageFetch = pageFetch;
     try {
       return await pageFetch;
@@ -391,7 +395,7 @@ export class CourierInboxDataset {
     }
   }
 
-  private async fetchAndAppendNextPage(generation: number): Promise<InboxDataSet | null> {
+  private async fetchAndAppendNextPage(generation: number, commit: (change: () => void) => void): Promise<InboxDataSet | null> {
     const fetchedDataset = await this.fetchMessages(this._lastPaginationCursor);
 
     if (generation !== this._loadGeneration) {
@@ -399,19 +403,45 @@ export class CourierInboxDataset {
     }
 
     // Unpack response and call listeners
-    this._messages = [...this._messages, ...fetchedDataset.messages];
-    this._hasNextPage = fetchedDataset.canPaginate;
-    this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
-    this._firstFetchComplete = true;
+    commit(() => {
+      this._messages = [...this._messages, ...fetchedDataset.messages];
+      this._hasNextPage = fetchedDataset.canPaginate;
+      this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
+      this._firstFetchComplete = true;
 
-    this._datastoreListeners.forEach(listener => {
-      listener.events.onDataSetChange?.(this.toInboxDataset());
-      listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
-      listener.events.onPageAdded?.(fetchedDataset);
-      listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
+      this.notify(listener => {
+        listener.events.onDataSetChange?.(this.toInboxDataset());
+        listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
+        listener.events.onPageAdded?.(fetchedDataset);
+        listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
+      });
     });
 
     return fetchedDataset;
+  }
+
+  private notify(report: (listener: CourierInboxDataStoreListener) => void): void {
+    if (this._eventsPaused) return;
+
+    this._datastoreListeners.forEach(report);
+  }
+
+  /** Report the whole dataset, for changes that aren't about one message. */
+  notifyDataSetChange(): void {
+    this.notify(listener => {
+      listener.events.onDataSetChange?.(this.toInboxDataset());
+      listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
+      listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
+    });
+  }
+
+  /** Stop reporting changes, while an undo goes through states no listener should see. */
+  pauseEvents(): void {
+    this._eventsPaused = true;
+  }
+
+  resumeEvents(): void {
+    this._eventsPaused = false;
   }
 
   addDatastoreListener(listener: CourierInboxDataStoreListener): void {
@@ -540,7 +570,7 @@ export class CourierInboxDataset {
     this._hasNextPage = snapshot.canPaginate;
     this._lastPaginationCursor = snapshot.paginationCursor ?? undefined;
 
-    this._datastoreListeners.forEach(listener => {
+    this.notify(listener => {
       listener.events.onDataSetChange?.(snapshot);
       listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
       listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);

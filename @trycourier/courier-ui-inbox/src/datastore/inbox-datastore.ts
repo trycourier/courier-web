@@ -615,11 +615,20 @@ export class CourierInboxDatastore {
   }
 
   private async loadDatasets(props: { canUseCache: boolean, datasets: CourierInboxDataset[] }): Promise<void> {
-    await Promise.all(props.datasets.map(async (dataset) => {
-      await dataset.loadDataset(props.canUseCache);
-      // Sync loaded messages to global store
+    await Promise.all(props.datasets.map(
+      dataset => dataset.loadDataset(props.canUseCache, change => this.commitLoad(dataset, change))
+    ));
+  }
+
+  /**
+   * Put a response in its dataset. It goes through applyChange like any other change, so a
+   * request that fails later doesn't take what has loaded in the meantime with it.
+   */
+  private commitLoad(dataset: CourierInboxDataset, change: () => void): void {
+    this.applyChange(() => {
+      change();
       this.syncDatasetMessagesToGlobalStore(dataset);
-    }));
+    });
   }
 
   /**
@@ -714,12 +723,7 @@ export class CourierInboxDatastore {
   }
 
   private async fetchNextPageForDataset(props: { dataset: CourierInboxDataset }): Promise<InboxDataSet | null> {
-    const result = await props.dataset.fetchNextPageOfMessages();
-    if (result) {
-      // Sync newly loaded messages to global store
-      this.syncDatasetMessagesToGlobalStore(props.dataset);
-    }
-    return result;
+    return props.dataset.fetchNextPageOfMessages(change => this.commitLoad(props.dataset, change));
   }
 
   private handleMessageEvent(envelope: InboxMessageEventEnvelope) {
@@ -968,6 +972,9 @@ export class CourierInboxDatastore {
   /**
    * Go back to before a change, then reapply the ones made since. They can overlap, as when
    * the reader archives several messages in a row, and a snapshot covers every message.
+   *
+   * Listeners hear only about the result. They were told about the later changes when those
+   * were made, so a host that plays a sound for a new message must not hear of it again.
    */
   private undoChange(change: DatastoreChange): void {
     const index = this._changes.indexOf(change);
@@ -976,15 +983,24 @@ export class CourierInboxDatastore {
     if (index === -1 || !change.snapshot) return;
 
     const [, ...laterChanges] = this._changes.splice(index);
-    this.restoreDatastoreSnapshot(change.snapshot);
+    const datasets = Array.from(this._datasets.values());
+    datasets.forEach(dataset => dataset.pauseEvents());
 
-    for (const later of laterChanges) {
-      if (later.snapshot) {
-        later.snapshot = this.createDatastoreSnapshot();
+    try {
+      this.restoreDatastoreSnapshot(change.snapshot);
+
+      for (const later of laterChanges) {
+        if (later.snapshot) {
+          later.snapshot = this.createDatastoreSnapshot();
+        }
+        this._changes.push(later);
+        later.apply();
       }
-      this._changes.push(later);
-      later.apply();
+    } finally {
+      datasets.forEach(dataset => dataset.resumeEvents());
     }
+
+    datasets.forEach(dataset => dataset.notifyDataSetChange());
   }
 
   /**

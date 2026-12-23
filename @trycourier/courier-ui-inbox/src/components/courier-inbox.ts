@@ -5,6 +5,7 @@ import { CourierBaseElement, CourierComponentThemeMode, injectGlobalStyle, regis
 import { CourierInboxFeed, CourierInboxTab, InboxDataSet } from "../types/inbox-data-set";
 import { CourierInboxDataStoreListener } from "../datastore/datastore-listener";
 import { CourierInboxDatastore } from "../datastore/inbox-datastore";
+import { getSessionKey } from "../utils/session-key";
 import { CourierInboxHeaderFactoryProps, CourierInboxHeaderFeed, CourierInboxListItemActionFactoryProps, CourierInboxListItemFactoryProps, CourierInboxPaginationItemFactoryProps, CourierInboxStateEmptyFactoryProps, CourierInboxStateErrorFactoryProps, CourierInboxStateLoadingFactoryProps } from "../types/factories";
 import { CourierInboxTheme, defaultLightTheme } from "../types/courier-inbox-theme";
 import { CourierInboxThemeManager } from "../types/courier-inbox-theme-manager";
@@ -92,6 +93,8 @@ export class CourierInbox extends CourierBaseElement {
   private _feedTabMap: Map<string, string> = new Map();
   /** Counts tab loads, so a failure can tell whether a newer load has started since. */
   private _tabLoadId = 0;
+  /** Whose messages this inbox last loaded. See getSessionKey. */
+  private _sessionKey?: string;
 
   /** Returns the current feed type. */
   get currentFeedId(): string {
@@ -277,9 +280,11 @@ export class CourierInbox extends CourierBaseElement {
       onDataSetChange: (dataset: InboxDataSet) => {
         if (this._currentTabId === dataset.id) {
           // Loading for a new user empties the dataset first. Show the skeleton, not "No messages".
+          // Undoing a failed Read All also reports a tab whose load failed. Its error stays up,
+          // because no load is running that would end the skeleton.
           if (CourierInboxDatastore.shared.hasLoadedDataset(dataset.id)) {
             this._list?.setDataSet(dataset);
-          } else {
+          } else if (!this._list?.isShowingError) {
             this._list?.setLoading(true);
           }
           this.updateHeader();
@@ -800,6 +805,14 @@ export class CourierInbox extends CourierBaseElement {
    */
   private reloadDatasets(): Promise<void>[] {
     const loadId = ++this._tabLoadId;
+
+    // An error left from the previous user isn't this one's.
+    const sessionKey = getSessionKey();
+    if (this._sessionKey !== sessionKey && this._list?.isShowingError) {
+      this._list.setLoading(true);
+    }
+    this._sessionKey = sessionKey;
+
     return Object.keys(CourierInboxDatastore.shared.getDatasets()).map(async (tabId) => {
       try {
         await CourierInboxDatastore.shared.load({ canUseCache: false, datasetIds: [tabId] });
