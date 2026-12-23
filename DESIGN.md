@@ -10,6 +10,7 @@ These hold for all Courier UI SDKs, web and mobile. Every rule below follows fro
 2. **Vanilla.** No brand voice of our own. On mobile, vanilla means the platform's default look, because iOS and Android ship their own UI kits. The web has no platform look to match, so here it means black, white and gray with one blue accent, and the host page's font.
 3. **Out of the way.** Styles never leak onto the host page, and host CSS can still override ours. Quiet buttons sit on the host's background instead of painting their own.
 4. **Customizable all the way.** The integrator's theme beats our defaults and the styling a message arrives with. When a theme isn't enough, the integrator can replace the part.
+5. **Never take content away.** Users can always tell what happened and what to do next, and a problem never removes what they were looking at.
 
 A change that adds opinionated styling, or takes away a way to override, works against these.
 
@@ -123,7 +124,7 @@ Variants are ordered by how much attention they ask for:
 
 ### Replacing parts
 
-Inbox and toast let the integrator replace their main visible parts. The web components have factory setters (inbox: `setHeader`, `setListItem`, `setPaginationItem`, `setLoadingState`, `setEmptyState`, `setErrorState`; toast: `setToastItem`, `setToastItemContent`), and the React and Vue wrappers expose them as `render*` props. Preferences has no factories. The theme styles the default parts. A replacement is the integrator's to style.
+Inbox and toast let the integrator replace their main visible parts. The web components have factory setters (inbox: `setHeader`, `setListItem`, `setPaginationItem`, `setLoadingState`, `setEmptyState`, `setErrorState`, `setErrorFooter`; toast: `setToastItem`, `setToastItemContent`), and the React and Vue wrappers expose them as `render*` props. Preferences has no factories. The theme styles the default parts. A replacement is the integrator's to style.
 
 ## 5. UX decisions
 
@@ -153,20 +154,52 @@ Inbox and toast let the integrator replace their main visible parts. The web com
 
 ### Loading, empty and error
 
-- The inbox list and preferences show exactly one state, checked in this order: error, loading, empty, then content. Preferences keeps sections already on screen while a background reload runs.
-- Loading is a skeleton shaped like the content, never a spinner or a blank area.
-- Empty and error states are a title and one button. The inbox empty state says "No Messages" with Refresh. The inbox error state shows the error's own message with Retry. Preferences says "No preferences available" with Refresh, and shows the error's message (or "Unable to load preferences") with Retry. The theme can change the title and button text.
+- Content comes first. If there are messages or preferences to show, show them, whatever else is going on. The loading, empty and error states only appear when there is nothing else to show, one at a time.
+- Loading is a skeleton shaped like the content, never a spinner or a blank area. A reload with content on screen keeps the content and shows no skeleton.
+- Empty and error states are a title and one button. The inbox empty state says "No Messages" with Refresh, and preferences says "No preferences available" with Refresh. An error state has Retry. The theme can change the title and button text.
+- An error state says what went wrong in plain words, such as "Couldn't load your messages". The raw error goes to `onError` and the logs, because it helps developers and not users.
 - The inbox lifts its empty and error states a little above the middle of the list. The list starts below the header, so its exact middle looks low in the inbox as a whole. An inbox that sizes to its content doesn't lift them.
-- The inbox error state is only for a load that failed with no messages on screen. Messages already there stay when a reload, a read, an archive or a tracking request fails, because replacing them takes away more than the failure did. A failed read or archive is undone.
 - In the inbox, the integrator can replace each state with a factory.
-- A failure the user caused or is waiting on is shown to them, not only logged.
+
+### When a request fails
+
+| What failed | What the user sees |
+| --- | --- |
+| The first load, with nothing on screen | The error state, with Retry |
+| Something the user did: read, archive, save a preference, reload | The change is undone, the content stays, and the error footer says so |
+| Loading more messages | Retry at the end of the list, where the next messages would be |
+| Something the app did on its own, such as tracking or a background reload | Nothing. It goes to `onError` and the logs |
+
+### Error footer
+
+The error footer is a bar fixed to the bottom of the inbox or preferences. It is for failures that have no place of their own on screen.
+
+- It has an icon, one short sentence in plain words, Retry when trying again could work, and a dismiss button.
+- It takes its space from the bottom of the scrolling area. Nothing above it moves, and it never covers a message.
+- One shows at a time, and the newest failure replaces the last. It stays until Retry works, the user dismisses it, a later action succeeds or the user signs out. It has no timer, so there is always time to read it.
+- It is announced politely to screen readers (`role="status"`) and doesn't take focus.
+- It has its own `errorFooter` block in the inbox and preferences themes, in light and dark: background, border, shadow, radius, padding, font, icon, Retry button, dismiss button and animation. The integrator can also replace the whole bar in the inbox with `setErrorFooter` (`renderErrorFooter` in React and Vue).
+- With no theme, it uses the `secondary` role for its surface, a 1px `border` line on top, `primary` for the text, `icon` for both icons, 14px text and the `primary` button. It adds no error color, because the words carry the meaning and an integrator's palette may not have one.
+- The mobile SDKs follow the same rules and give the bar their platform's own look.
+
+### Signing in and out
+
+- While sign-in is under way, show the skeleton, and keep the same skeleton until the first load finishes. The user sees one change, from loading to content, with no empty or error state flashing in between.
+- Loading always ends. After a sign-out, or when no sign-in arrives, show the empty state without Refresh, because there is nobody to refresh for.
+- Signing out clears the last user's messages, preferences and error footer right away. So does switching to another user or tenant, which then shows the skeleton.
+- Signing the same user in again with a new token changes nothing on screen.
+
+### Keyboard and touch
+
+- The basics work with a keyboard: open, read and archive a message, switch feeds, retry and dismiss an error. Escape closes an open menu.
+- Nothing is reachable only by hover, because touch screens and keyboards don't have it.
 
 ### Toasts
 
 - Toasts stack. Only the top toast is legible, and only the top toast counts down. The ones behind it freeze and pick up their remaining time when they surface, so the user gets to read each one.
 - While the pointer is over the stack, nothing counts down. That includes a toast that arrives under the pointer.
 - Auto-dismiss is off by default. When on, the default is 5 seconds and a bar in `autoDismissBarColor` shows the time left.
-- The dismiss button is `auto` by default: always visible without auto-dismiss, and shown on hover with it. `visible`, `hover` and `hidden` force one behavior.
+- The dismiss button is `auto` by default: always visible without auto-dismiss. With it, the button shows on hover and keyboard focus, and always on a touch screen. `visible`, `hover` and `hidden` force one behavior.
 - A toast's icon can be hidden (`icon.visible: false`), which also removes the space it holds.
 
 ### Modes
@@ -193,8 +226,13 @@ The code on `main` doesn't follow every rule above yet. Don't copy these pattern
 - The preferences error state is a hand-built button rather than `courier-info-state`, and it has a hover but no pressed state.
 - The preferences empty-state button hard-codes `mode: 'system'`, so its variant defaults follow the OS instead of the component's mode.
 - The preferences theme's `title` font isn't applied. The header title is styled inline at 20px, weight 600.
-- Preferences doesn't surface a reload or save that fails while sections are on screen. A failed save quietly reverts the control. A failed inbox page load is only logged.
-- The inbox doesn't say when a read or archive fails, or when a reload the user asked for fails with messages on screen. The message quietly goes back to how it was, and the list stays as it is.
+- The error footer isn't built yet, nor are its theme block and factory. Until it is, a failed read, archive, preference save or reload with content on screen is undone or skipped without a word.
+- When loading more messages fails, the inbox only logs it and the loading placeholder stays, with no Retry.
+- Error states show the error's own message. The React and Vue preferences components accept `onError`, but nothing calls it.
+- With nobody signed in, the inbox shows the skeleton forever and preferences is blank.
+- Signing out leaves the last user's messages and preferences on screen. If the next user's preferences fail to load, the last user's stay, and changing one saves it to the next user's account.
+- `signIn` with a new token signs the current user out first, so clearing on sign-out has to tell a token renewal from a real sign-out.
+- A keyboard can't reach the inbox's messages. With auto-dismiss on, a toast's dismiss button only shows on hover.
 - Preferences has no factories, so an integrator can't replace its states or parts.
 - `setLoading(true)` on preferences replaces sections already on screen with the skeleton.
 - Toast: changing auto-dismiss or its timeout after mount doesn't restyle. The dismiss button keeps its old visibility rule, and the bar keeps its old duration.
