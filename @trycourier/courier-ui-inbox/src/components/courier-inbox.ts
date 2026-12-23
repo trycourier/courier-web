@@ -354,6 +354,7 @@ export class CourierInbox extends CourierBaseElement {
     // Build the element and set the initial feeds
     this._header?.build(undefined);
     this._header?.setFeeds(this._feeds);
+    this._header?.setActionsDisabled(this._isPreview);
     this.appendChild(this._header);
 
     // Create list and ensure it's properly initialized
@@ -820,6 +821,7 @@ export class CourierInbox extends CourierBaseElement {
    */
   public setPreviewData(messages: InboxMessage[] | null, options?: { unreadCount?: number }): void {
     this._isPreview = Boolean(messages);
+    this._header?.setActionsDisabled(this._isPreview);
 
     if (!messages) {
       this._previewDataSet = undefined;
@@ -924,6 +926,7 @@ export class CourierInbox extends CourierBaseElement {
         break;
       case 'preview':
         this._isPreview = newValue != null && newValue !== 'false';
+        this._header?.setActionsDisabled(this._isPreview);
         break;
     }
   }

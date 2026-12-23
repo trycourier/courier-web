@@ -69,16 +69,16 @@ export class CourierIconButton extends CourierBaseElement {
         touch-action: manipulation;
       }
 
-      button:hover {
+      button:hover:not(:disabled) {
         background-color: ${this._hoverBackgroundColor ?? 'red'};
       }
 
-      button:active {
+      button:active:not(:disabled) {
         background-color: ${this._activeBackgroundColor ?? 'red'};
       }
 
       button:disabled {
-        opacity: 0.6;
+        opacity: 0.5;
         cursor: not-allowed;
       }
 
@@ -117,6 +117,11 @@ export class CourierIconButton extends CourierBaseElement {
 
   updateIconSize(size: string) {
     this._icon.updateSize(size);
+  }
+
+  /** Dims the button and stops it from being clicked, hovered or focused. */
+  setDisabled(disabled: boolean) {
+    this._button.disabled = disabled;
   }
 
 }

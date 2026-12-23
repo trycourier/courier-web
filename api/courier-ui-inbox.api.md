@@ -315,6 +315,7 @@ export class CourierInboxHeader extends CourierFactoryElement {
     selectFeed(feedId: string, tabId: string): void;
     // (undocumented)
     setActions(actions: CourierInboxHeaderAction[]): void;
+    setActionsDisabled(disabled: boolean): void;
     // (undocumented)
     setFeeds(feeds: CourierInboxFeed[]): void;
     get showTabs(): boolean;
