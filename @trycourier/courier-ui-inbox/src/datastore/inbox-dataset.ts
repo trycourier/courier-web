@@ -9,6 +9,39 @@ function messageIds(messages: InboxMessage[]): Set<string> {
   return new Set(messages.map(message => message.messageId));
 }
 
+/** Whether a filter selects a message. Unlike a dataset's, one without `archived` selects both. */
+export function filterSelects(filter: CourierGetInboxMessagesQueryFilter, message: InboxMessage): boolean {
+  // Is the message archived state compatible with the filter?
+  if (filter.archived !== undefined && filter.archived !== !!message.archived) {
+    return false;
+  }
+
+  // Is the message read state compatible with the filter?
+  if (message.read && filter.status === 'unread' ||
+    !message.read && filter.status === 'read') {
+    return false;
+  }
+
+  // Is the message recent enough for the filter's lower time bound?
+  // Mirrors the server-side `from` filter so real-time and optimistic
+  // messages created before `from` don't leak into the dataset locally.
+  if (filter.from && message.created &&
+    new Date(message.created).getTime() < new Date(filter.from).getTime()) {
+    return false;
+  }
+
+  // If the filter requires tags, does one of them match the message's?
+  return !filter.tags || filter.tags.some(tag => !!message.tags?.includes(tag));
+}
+
+/** Whether one filter's tags and dates include everything that another's do. */
+export function filterIncludes(filter: CourierGetInboxMessagesQueryFilter, other: CourierGetInboxMessagesQueryFilter): boolean {
+  const includesTags = !filter.tags || !!other.tags?.every(tag => filter.tags?.includes(tag));
+  const includesDates = !filter.from ||
+    (!!other.from && new Date(other.from).getTime() >= new Date(filter.from).getTime());
+  return includesTags && includesDates;
+}
+
 export class CourierInboxDataset {
   /** The unique ID for this dataset, provided by the consumer to later identify this set of messages. */
   private _id: string;
@@ -108,7 +141,7 @@ export class CourierInboxDataset {
   public setUnreadCount(count: number): void {
     this.totalUnreadCount = count;
     this._datastoreListeners.forEach(listener => {
-      listener.events.onUnreadCountChange?.(count, this._id);
+      listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
       listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
     });
   }
@@ -611,58 +644,11 @@ export class CourierInboxDataset {
 
   /** Whether every unread message in another dataset is in this one too, going by their filters. */
   includesUnreadOf(other: CourierInboxDataset): boolean {
-    const { tags, from } = this._filter;
-    const { tags: otherTags, from: otherFrom } = other._filter;
-
-    const includesTags = !tags || !!otherTags?.every(tag => tags.includes(tag));
-    const includesDates = !from || (!!otherFrom && new Date(otherFrom).getTime() >= new Date(from).getTime());
-    return includesTags && includesDates;
+    return filterIncludes(this._filter, other._filter);
   }
 
   messageQualifiesForDataset(message: InboxMessage): boolean {
-    // Is the message archived state compatible with the dataset?
-    if (message.archived && !this._filter.archived ||
-      !message.archived && this._filter.archived) {
-      return false;
-    }
-
-    // Is the message read state compatible with the dataset?
-    if (message.read && this._filter.status === 'unread' ||
-      !message.read && this._filter.status === 'read') {
-      return false;
-    }
-
-    // Is the message recent enough for the dataset's lower time bound?
-    // Mirrors the server-side `from` filter so real-time and optimistic
-    // messages created before `from` don't leak into the dataset locally.
-    if (this._filter.from && message.created &&
-      new Date(message.created).getTime() < new Date(this._filter.from).getTime()) {
-      return false;
-    }
-
-    // At this point, the message and dataset have compatible
-    // read and archived states.
-
-    // If the dataset requires tags, does the message have tags?
-    if (this._filter.tags && !message.tags) {
-      return false;
-    }
-
-    // Does one of the message's tags match this dataset's tags?
-    if (this._filter.tags && message.tags) {
-      for (const tag of this._filter.tags) {
-        if (message.tags.includes(tag)) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    // Either:
-    //  - dataset and message have no tags
-    //  - dataset doesn't require tags and
-    //    the dataset and message have compatible read and archived states
-    return true;
+    return filterSelects(this._filter, message);
   }
 
   /**

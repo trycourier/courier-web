@@ -8,6 +8,7 @@ const mockGetArchivedMessages = jest.fn();
 const mockGetUnreadMessageCount = jest.fn();
 const mockArchiveRead = jest.fn();
 const mockArchiveAll = jest.fn();
+const mockReadAll = jest.fn();
 const mockArchive = jest.fn();
 const mockOpen = jest.fn();
 const mockBatchOpen = jest.fn();
@@ -28,7 +29,15 @@ const mockSocket = {
 };
 
 jest.mock("@trycourier/courier-js", () => ({
-  InboxMessageEvent: { NewMessage: "message", Read: "read", Archive: "archive", Opened: "opened" },
+  InboxMessageEvent: {
+    NewMessage: "message",
+    Read: "read",
+    Archive: "archive",
+    Opened: "opened",
+    ArchiveAll: "archive-all",
+    ArchiveRead: "archive-read",
+    MarkAllRead: "mark-all-read",
+  },
   Courier: {
     shared: {
       client: {
@@ -37,8 +46,9 @@ jest.mock("@trycourier/courier-js", () => ({
           getArchivedMessages: () => mockGetArchivedMessages(),
           getUnreadMessageCount: () => mockGetUnreadMessageCount(),
           getUnreadCounts: (filters: unknown) => mockGetUnreadCounts(filters),
-          archiveRead: () => mockArchiveRead(),
-          archiveAll: () => mockArchiveAll(),
+          archiveRead: (props?: unknown) => mockArchiveRead(props),
+          archiveAll: (props?: unknown) => mockArchiveAll(props),
+          readAll: (props?: unknown) => mockReadAll(props),
           archive: () => mockArchive(),
           open: () => mockOpen(),
           batchOpen: (ids: string[]) => mockBatchOpen(ids),
@@ -232,6 +242,234 @@ describe("CourierInboxDatastore", () => {
 
       expect(datastore.getDatasetById('inbox')?.messages.length).toBe(0);
       expect(datastore.getDatasetById('archive')?.messages.length).toBe(2);
+    });
+  });
+
+  describe("bulk actions in one tab", () => {
+    const datastore = CourierInboxDatastore.shared;
+    const message = (messageId: string, options: Partial<InboxMessage> = {}): InboxMessage => ({
+      ...getMessage(), messageId, ...options,
+    });
+    const tab = (datasetId: string, filter: CourierInboxDatasetFilter): CourierInboxTab => ({ datasetId, title: datasetId, filter });
+    const unreadCount = (id: string) => datastore.getDatasetById(id)?.unreadCount;
+    const ids = (id: string) => datastore.getDatasetById(id)?.messages.map(({ messageId }) => messageId).sort();
+    const unreadIds = (id: string) =>
+      datastore.getDatasetById(id)?.messages.filter(({ read }) => !read).map(({ messageId }) => messageId).sort();
+
+    /** Each tab holds the messages that match it, plus unread ones on pages that aren't loaded. */
+    const setUp = (messages: InboxMessage[], unloadedUnread: Record<string, number> = {}) => {
+      datastore.registerFeeds([{
+        feedId: 'feed',
+        title: 'Feed',
+        tabs: [
+          tab('all', {}),
+          tab('unread', { status: 'unread' }),
+          tab('mentions', { tags: ['mention'] }),
+          tab('billing', { tags: ['billing'] }),
+          tab('archive', { archived: true }),
+        ],
+      }]);
+      for (const each of messages) {
+        datastore.addMessage(each);
+      }
+      for (const dataset of (datastore as any)._datasets.values()) {
+        const { id } = dataset.toInboxDataset();
+        dataset.setUnreadCount(dataset.totalUnreadCount + (unloadedUnread[id] ?? 0));
+      }
+    };
+
+    const receive = (envelope: Record<string, unknown>) => (datastore as any).handleMessageEvent(envelope);
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      mockGetUnreadCounts.mockResolvedValue({});
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const MENTION = message('mention', { tags: ['mention'], accountId: 'acme' });
+    const BILLING = message('billing', { tags: ['billing'], accountId: 'globex' });
+    const PLAIN = message('plain');
+    const READ_MENTION = message('read-mention', { tags: ['mention'], read: '2021-01-02' });
+    const READ_PLAIN = message('read-plain', { read: '2021-01-02' });
+    const ARCHIVED = message('archived', { archived: '2021-01-02' });
+
+    it("marks only the tab's messages read", async () => {
+      setUp([MENTION, BILLING, PLAIN, ARCHIVED]);
+
+      await datastore.readAllMessages({ datasetId: 'mentions' });
+
+      expect(unreadIds('all')).toEqual(['billing', 'plain']);
+      expect(unreadIds('archive')).toEqual(['archived']);
+      expect(mockReadAll).toHaveBeenCalledWith({
+        filter: { tags: ['mention'], archived: false, status: undefined, from: undefined },
+      });
+    });
+
+    it("takes the tab's unread messages that aren't loaded out of the tabs that include them", async () => {
+      setUp([MENTION, BILLING, PLAIN], { all: 10, unread: 10, mentions: 4, billing: 3 });
+
+      await datastore.readAllMessages({ datasetId: 'mentions' });
+
+      expect(unreadCount('mentions')).toBe(0);
+      expect(unreadCount('all')).toBe(8); // billing, plain and the 6 unloaded ones without the tag
+      expect(unreadCount('unread')).toBe(8);
+      expect(unreadCount('billing')).toBe(4);
+    });
+
+    it("clears the tabs inside the one that's marked read, but not the archive", async () => {
+      setUp([MENTION, ARCHIVED], { all: 10, mentions: 4, archive: 2 });
+
+      await datastore.readAllMessages({ datasetId: 'all' });
+
+      expect(['all', 'unread', 'mentions', 'archive'].map(unreadCount)).toEqual([0, 0, 0, 3]);
+    });
+
+    it("archives only the tab's messages", async () => {
+      setUp([MENTION, BILLING, PLAIN, READ_MENTION]);
+
+      await datastore.archiveAllMessages({ datasetId: 'mentions' });
+
+      expect(ids('all')).toEqual(['billing', 'plain']);
+      expect(ids('archive')).toEqual(['mention', 'read-mention']);
+      expect(unreadCount('all')).toBe(2);
+    });
+
+    it("leaves the inbox alone when Archive All is chosen in the archive", async () => {
+      setUp([MENTION, PLAIN, ARCHIVED], { all: 5 });
+
+      await datastore.archiveAllMessages({ datasetId: 'archive' });
+
+      expect(ids('all')).toEqual(['mention', 'plain']);
+      expect(ids('archive')).toEqual(['archived']);
+      expect(unreadCount('all')).toBe(7);
+      expect(mockArchiveAll).toHaveBeenCalledWith({ filter: expect.objectContaining({ archived: true }) });
+    });
+
+    it("archives the tab's read messages", async () => {
+      setUp([MENTION, READ_MENTION, READ_PLAIN]);
+
+      await datastore.archiveReadMessages({ datasetId: 'mentions' });
+
+      expect(ids('all')).toEqual(['mention', 'read-plain']);
+      expect(ids('archive')).toEqual(['read-mention']);
+    });
+
+    it("archives read messages from a tab that only lists unread ones", async () => {
+      setUp([PLAIN, READ_PLAIN], { unread: 3 });
+
+      await datastore.archiveReadMessages({ datasetId: 'unread' });
+
+      expect(ids('all')).toEqual(['plain']);
+      expect(unreadCount('unread')).toBe(4);
+      expect(mockArchiveRead).toHaveBeenCalledWith({ filter: { tags: undefined, archived: false, status: undefined, from: undefined } });
+    });
+
+    it("puts everything back if the request fails", async () => {
+      setUp([MENTION, PLAIN], { all: 5, mentions: 2 });
+      mockReadAll.mockRejectedValueOnce(new Error('offline'));
+
+      await datastore.readAllMessages({ datasetId: 'mentions' });
+
+      expect(unreadIds('all')).toEqual(['mention', 'plain']);
+      expect(['all', 'mentions'].map(unreadCount)).toEqual([7, 3]);
+    });
+
+    it("still covers every tab without a dataset ID", async () => {
+      setUp([MENTION, PLAIN, ARCHIVED], { all: 5, archive: 2 });
+
+      await datastore.readAllMessages();
+
+      expect(['all', 'unread', 'mentions', 'archive'].map(unreadCount)).toEqual([0, 0, 0, 0]);
+      expect(unreadIds('archive')).toEqual([]);
+      expect(mockReadAll).toHaveBeenCalledWith({ filter: undefined });
+    });
+
+    it("rejects a dataset it doesn't have, rather than covering every tab", async () => {
+      setUp([PLAIN]);
+
+      await expect(datastore.archiveAllMessages({ datasetId: 'typo' })).rejects.toThrow('typo');
+      expect(ids('all')).toEqual(['plain']);
+      expect(mockArchiveAll).not.toHaveBeenCalled();
+    });
+
+    it("asks the server for the count of a tab that may share some of the messages", async () => {
+      setUp([MENTION], { all: 10, mentions: 4, billing: 3 });
+      mockGetUnreadCounts.mockResolvedValue({ billing: 1 });
+
+      await datastore.readAllMessages({ datasetId: 'mentions' });
+      expect(mockGetUnreadCounts).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(3_000);
+
+      expect(mockGetUnreadCounts).toHaveBeenCalledTimes(1);
+      expect(Object.keys(mockGetUnreadCounts.mock.calls[0][0])).toEqual(['billing']);
+      expect(['all', 'mentions', 'billing'].map(unreadCount)).toEqual([6, 0, 1]);
+    });
+
+    it("doesn't ask the server when it can tell", async () => {
+      setUp([MENTION, PLAIN], { all: 10, unread: 10 });
+
+      await datastore.readAllMessages({ datasetId: 'all' });
+      await jest.advanceTimersByTimeAsync(10_000);
+
+      expect(mockGetUnreadCounts).not.toHaveBeenCalled();
+    });
+
+    it("doesn't mistake the count of a tab of read messages for unread ones", async () => {
+      datastore.registerFeeds([{
+        feedId: 'feed',
+        title: 'Feed',
+        tabs: [tab('all', {}), tab('mentions', { tags: ['mention'] }), tab('read', { tags: ['mention'], status: 'read' })],
+      }]);
+      const datasets = (datastore as any)._datasets;
+      const setCounts = (all: number, mentions: number, read: number) => {
+        datasets.get('all').setUnreadCount(all);
+        datasets.get('mentions').setUnreadCount(mentions);
+        datasets.get('read').setUnreadCount(read);
+      };
+
+      setCounts(35, 5, 50);
+      await datastore.readAllMessages({ datasetId: 'mentions' });
+      expect(['all', 'mentions'].map(unreadCount)).toEqual([30, 0]);
+
+      setCounts(35, 5, 50);
+      await datastore.archiveAllMessages({ datasetId: 'read' });
+      expect(['all', 'mentions', 'read'].map(unreadCount)).toEqual([35, 5, 0]);
+    });
+
+    it("never reports a count below zero", async () => {
+      setUp([], { mentions: 5 }); // "all" hasn't loaded
+      const onUnreadCountChange = jest.fn();
+      const listener = new CourierInboxDataStoreListener({ onUnreadCountChange });
+      datastore.addDataStoreListener(listener);
+
+      await datastore.readAllMessages({ datasetId: 'mentions' });
+
+      datastore.removeDataStoreListener(listener);
+      expect(onUnreadCountChange).toHaveBeenCalledWith(0, 'all');
+      expect(onUnreadCountChange).not.toHaveBeenCalledWith(-5, 'all');
+    });
+
+    it("applies another client's action to one tenant when it lists several", async () => {
+      setUp([MENTION, BILLING, PLAIN], { all: 10 });
+      mockGetUnreadCounts.mockResolvedValue({ all: 7 });
+
+      receive({ event: 'archive-all', accountId: 'acme' });
+      expect(ids('all')).toEqual(['billing', 'plain']);
+
+      await jest.advanceTimersByTimeAsync(3_000);
+      expect(unreadCount('all')).toBe(7); // only the server knows how many of the unloaded 10 were acme's
+    });
+
+    it("applies an action without a filter to everything, as servers before this sent it", () => {
+      setUp([MENTION, BILLING, PLAIN], { all: 10 });
+
+      receive({ event: 'archive-all' });
+
+      expect(ids('all')).toEqual([]);
+      expect(unreadCount('all')).toBe(0);
     });
   });
 

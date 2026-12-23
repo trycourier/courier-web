@@ -1,5 +1,6 @@
 import fetchMock from 'jest-fetch-mock';
 import { CourierClient } from '../client/courier-client';
+import { CourierGetInboxMessagesQueryFilter } from '../types/inbox';
 
 // Self-contained (no live env): mocks fetch and asserts the GraphQL queries the inbox
 // client sends. Verifies that the client-level `tenantId` is the single source of tenant
@@ -91,6 +92,43 @@ describe('InboxClient tenant scoping', () => {
       });
 
       expect(lastQuery()).toContain('accountId: "client-tenant"');
+    });
+  });
+
+  describe('bulk actions', () => {
+    beforeEach(() => {
+      fetchMock.mockResponse(JSON.stringify({ data: {} }));
+    });
+
+    it.each([
+      ['readAll', 'markAllRead'],
+      ['archiveAll', 'archiveAll'],
+      ['archiveRead', 'archiveRead'],
+    ] as const)('%s only covers the client-level tenant', async (method, mutation) => {
+      await makeClient('client-tenant').inbox[method]();
+
+      expect(lastQuery()).toContain(`${mutation}(params: { accountId: "client-tenant" })`);
+    });
+
+    it.each([
+      ['readAll', 'markAllRead'],
+      ['archiveAll', 'archiveAll'],
+      ['archiveRead', 'archiveRead'],
+    ] as const)('%s covers every message without a tenant or a filter', async (method, mutation) => {
+      await makeClient().inbox[method]();
+
+      expect(lastQuery().replace(/\s+/g, ' ')).toBe(` mutation TrackEvent { ${mutation} } `);
+    });
+
+    it.each([
+      [{ archived: false }, 'archived: false'],
+      [{ archived: true }, 'archived: true'],
+      [{ tags: ['a', 'b'], status: 'unread', archived: false } as const, 'tags: ["a","b"],status: "unread",archived: false'],
+      [{ from: '2026-01-01T00:00:00.000Z' }, 'from: "2026-01-01T00:00:00.000Z"'],
+    ])('sends the filter %j', async (filter, params) => {
+      await makeClient().inbox.archiveAll({ filter: filter as CourierGetInboxMessagesQueryFilter });
+
+      expect(lastQuery()).toContain(`archiveAll(params: { ${params} })`);
     });
   });
 });

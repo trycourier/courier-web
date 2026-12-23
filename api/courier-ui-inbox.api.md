@@ -202,11 +202,15 @@ export type CourierInboxDatasetFilter = {
 export class CourierInboxDatastore {
     addDataStoreListener(listener: CourierInboxDataStoreListener): void;
     addMessage(message: InboxMessage): void;
-    archiveAllMessages(): Promise<void>;
+    archiveAllMessages(props?: {
+        datasetId?: string;
+    }): Promise<void>;
     archiveMessage({ message }: {
         message: InboxMessage;
     }): Promise<void>;
-    archiveReadMessages(): Promise<void>;
+    archiveReadMessages(props?: {
+        datasetId?: string;
+    }): Promise<void>;
     clickMessage({ message }: {
         message: InboxMessage;
     }): Promise<void>;
@@ -231,7 +235,9 @@ export class CourierInboxDatastore {
     openMessage({ message }: {
         message: InboxMessage;
     }): void;
-    readAllMessages(): Promise<void>;
+    readAllMessages(props?: {
+        datasetId?: string;
+    }): Promise<void>;
     readMessage({ message }: {
         message: InboxMessage;
     }): Promise<void>;

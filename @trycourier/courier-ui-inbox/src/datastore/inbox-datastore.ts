@@ -1,7 +1,7 @@
 import { Courier, InboxAction, InboxMessage, InboxMessageEvent, InboxMessageEventEnvelope } from "@trycourier/courier-js";
 import { CourierGetInboxMessagesQueryFilter } from "@trycourier/courier-js";
 import { CourierInboxDatasetFilter, CourierInboxFeed, InboxDataSet } from "../types/inbox-data-set";
-import { CourierInboxDataset } from "./inbox-dataset";
+import { CourierInboxDataset, filterIncludes, filterSelects } from "./inbox-dataset";
 import { CourierInboxDataStoreListener } from "./datastore-listener";
 import { copyInboxDataSet, copyMessage } from "../utils/utils";
 import { getSessionKey } from "../utils/session-key";
@@ -624,82 +624,70 @@ export class CourierInboxDatastore {
   }
 
   /**
-   * Archive all messages for the specified dataset.
+   * Archive all messages.
+   *
+   * Props:
+   *  - datasetId: Optional: Only archive the messages in this dataset, loaded or not. If unset, every message is archived.
+   *
+   * @param props - Options to archive messages, see method documentation
    */
-  public async archiveAllMessages(): Promise<void> {
+  public async archiveAllMessages(props?: { datasetId?: string }): Promise<void> {
+    const filter = this.getBulkFilter(props?.datasetId);
+
     await this.executeWithRollback(async () => {
-      const archiveDate = CourierInboxDatastore.getISONow();
-
-      // Mutate every known message that isn't already archived, taken from the
-      // datasets as well as the global store — see collectMessagesForBulkUpdate.
-      for (const beforeMessage of this.collectMessagesForBulkUpdate(message => !message.archived)) {
-        const afterMessage = copyMessage(beforeMessage);
-        afterMessage.archived = archiveDate;
-        this._globalMessages.set(beforeMessage.messageId, afterMessage);
-        this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
-      }
-
-      // Force non-archived dataset unread counts to 0.
-      // The loop above only decrements for messages in _globalMessages, but
-      // _totalUnreadCount may include server-reported counts for unloaded pages.
-      for (const dataset of this._datasets.values()) {
-        if (!dataset.getFilter().archived) {
-          dataset.setUnreadCount(0);
-        }
-      }
-
-      // Apply the archive to the server
-      await Courier.shared.client?.inbox.archiveAll();
+      this.updateAllMessages(InboxMessageEvent.ArchiveAll, filter);
+      await Courier.shared.client?.inbox.archiveAll({ filter });
     });
   }
 
   /**
-   * Mark all messages read across all datasets.
+   * Mark all messages read.
+   *
+   * Props:
+   *  - datasetId: Optional: Only mark the messages in this dataset, loaded or not. If unset, every message is marked read.
+   *
+   * @param props - Options to mark messages read, see method documentation
    */
-  public async readAllMessages(): Promise<void> {
+  public async readAllMessages(props?: { datasetId?: string }): Promise<void> {
+    const filter = this.getBulkFilter(props?.datasetId);
+
     await this.executeWithRollback(async () => {
-      const readDate = CourierInboxDatastore.getISONow();
-
-      // Mutate every known message that isn't already read, taken from the
-      // datasets as well as the global store — see collectMessagesForBulkUpdate.
-      for (const beforeMessage of this.collectMessagesForBulkUpdate(message => !message.read)) {
-        const afterMessage = copyMessage(beforeMessage);
-        afterMessage.read = readDate;
-        this._globalMessages.set(beforeMessage.messageId, afterMessage);
-        this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
-      }
-
-      // Force all dataset unread counts to 0.
-      // The loop above only decrements for messages in _globalMessages, but
-      // _totalUnreadCount may include server-reported counts for unloaded pages.
-      for (const dataset of this._datasets.values()) {
-        dataset.setUnreadCount(0);
-      }
-
-      // Apply the read to the server
-      await Courier.shared.client?.inbox.readAll();
+      this.updateAllMessages(InboxMessageEvent.MarkAllRead, filter);
+      await Courier.shared.client?.inbox.readAll({ filter });
     });
   }
 
   /**
-   * Archive all read messages for the specified dataset.
+   * Archive all read messages.
+   *
+   * Props:
+   *  - datasetId: Optional: Only archive the read messages that match this dataset's filter, loaded or not.
+   *    Its `status` doesn't count, so this also works for a dataset of unread messages.
+   *    If unset, every read message is archived.
+   *
+   * @param props - Options to archive messages, see method documentation
    */
-  public async archiveReadMessages(): Promise<void> {
+  public async archiveReadMessages(props?: { datasetId?: string }): Promise<void> {
+    const datasetFilter = this.getBulkFilter(props?.datasetId);
+    const filter = datasetFilter && { ...datasetFilter, status: undefined };
+
     await this.executeWithRollback(async () => {
-      const archiveDate = CourierInboxDatastore.getISONow();
-
-      // Mutate every known read message that isn't already archived, taken from
-      // the datasets as well as the global store — see collectMessagesForBulkUpdate.
-      for (const beforeMessage of this.collectMessagesForBulkUpdate(message => !!message.read && !message.archived)) {
-        const afterMessage = copyMessage(beforeMessage);
-        afterMessage.archived = archiveDate;
-        this._globalMessages.set(beforeMessage.messageId, afterMessage);
-        this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
-      }
-
-      // Apply the archive to the server
-      await Courier.shared.client?.inbox.archiveRead();
+      this.updateAllMessages(InboxMessageEvent.ArchiveRead, filter);
+      await Courier.shared.client?.inbox.archiveRead({ filter });
     });
+  }
+
+  /** The filter that limits a bulk action to a dataset, or undefined for no limit. */
+  private getBulkFilter(datasetId: string | undefined): CourierGetInboxMessagesQueryFilter | undefined {
+    if (datasetId === undefined) {
+      return undefined;
+    }
+
+    const dataset = this._datasets.get(datasetId);
+    if (!dataset) {
+      throw new Error(`[${CourierInboxDatastore.TAG}] Attempted to update all messages in dataset ${datasetId}, but the dataset does not exist.`);
+    }
+    return dataset.getFilter();
   }
 
   /**
@@ -921,7 +909,7 @@ export class CourierInboxDatastore {
       event === InboxMessageEvent.ArchiveRead ||
       event === InboxMessageEvent.MarkAllRead;
     if (isAllMessagesEvent) {
-      this.updateAllMessages(event);
+      this.updateAllMessages(event, {}, envelope.accountId);
       return;
     }
 
@@ -936,19 +924,29 @@ export class CourierInboxDatastore {
   }
 
   /**
-   * Update all messages across all datasets from an InboxMessageEvent.
-   * This only handles InboxMessageEvents that do not specify a messageId
-   * and mutate all messages.
+   * Update all messages across all datasets for a bulk action, taken here or on another client.
+   * This only handles InboxMessageEvents that do not specify a messageId.
+   *
+   * @param event - The bulk action
+   * @param filter - Only update the messages this selects
+   * @param accountId - Only update this tenant's messages
    *
    * Related: {@link CourierInboxDatastore.updateMessage}
    */
-  private updateAllMessages(event: InboxMessageEvent) {
+  private updateAllMessages(event: InboxMessageEvent, filter: CourierGetInboxMessagesQueryFilter = {}, accountId?: string) {
     const timestamp = CourierInboxDatastore.getISONow();
+
+    // A client with a tenant only holds that tenant's messages, so there's nothing to tell apart.
+    const checkTenant = !!accountId && accountId !== Courier.shared.client?.options.tenantId;
 
     // Selected from the datasets as well as the global store, so an event can
     // reconcile a rendered row whose global copy is already in the target state.
     // See collectMessagesForBulkUpdate.
     const applies = (message: InboxMessage): boolean => {
+      if (checkTenant && message.accountId !== accountId || !filterSelects(filter, message)) {
+        return false;
+      }
+
       switch (event) {
         case InboxMessageEvent.MarkAllRead:
           return !message.read;
@@ -974,19 +972,50 @@ export class CourierInboxDatastore {
       this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
     }
 
-    // Force dataset unread counts to 0 for bulk operations where the loop
-    // only processes messages in _globalMessages but _totalUnreadCount may
-    // include server-reported counts for unloaded pages.
-    if (event === InboxMessageEvent.MarkAllRead) {
-      for (const dataset of this._datasets.values()) {
+    // Neither changes an unread message that a count includes.
+    if (event === InboxMessageEvent.ArchiveRead || event === InboxMessageEvent.ArchiveAll && filter.archived) {
+      return;
+    }
+
+    this.updateUnloadedUnread(event === InboxMessageEvent.ArchiveAll ? { ...filter, archived: false } : filter, checkTenant);
+  }
+
+  /**
+   * Update the unread counts for changed messages that aren't loaded here. The ones that are loaded
+   * have already been taken out, so what a dataset still counts is on pages that aren't.
+   *
+   * @param filter - Which messages changed
+   * @param isOneTenant - Whether that's only true of one tenant's messages, of the several here
+   */
+  private updateUnloadedUnread(filter: CourierGetInboxMessagesQueryFilter, isOneTenant: boolean) {
+    // For a dataset of read messages, the server counts those.
+    const countsUnread = (dataset: CourierInboxDataset) => dataset.getFilter().status !== 'read';
+
+    const datasets = Array.from(this._datasets.values()).filter(dataset =>
+      filter.archived === undefined || filter.archived === dataset.getFilter().archived);
+    const covered = isOneTenant ? [] : datasets.filter(dataset =>
+      filterIncludes(filter, dataset.getFilter()) &&
+      (!filter.status || (filter.status === 'unread') === countsUnread(dataset)));
+    const unloadedCount = Math.max(0, ...covered.filter(countsUnread).map(dataset => dataset.totalUnreadCount));
+    const unknownIds: string[] = [];
+
+    for (const dataset of datasets) {
+      if (covered.includes(dataset)) {
         dataset.setUnreadCount(0);
+      } else if (!countsUnread(dataset) || filter.status === 'read') {
+        continue;
+      } else if (!isOneTenant && filterIncludes(dataset.getFilter(), filter)) {
+        dataset.setUnreadCount(dataset.totalUnreadCount - unloadedCount);
+      } else if (dataset.totalUnreadCount > 0) {
+        unknownIds.push(dataset.toInboxDataset().id);
       }
-    } else if (event === InboxMessageEvent.ArchiveAll) {
-      for (const dataset of this._datasets.values()) {
-        if (!dataset.getFilter().archived) {
-          dataset.setUnreadCount(0);
-        }
-      }
+    }
+
+    // Only the server knows how many of the messages in these were changed.
+    if (unknownIds.length > 0) {
+      this.catchUp(this._catchUpId, isUnchanged => this.fetchUnreadCounts(unknownIds, isUnchanged)).catch(error => {
+        Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error updating unread counts:`, error);
+      });
     }
   }
 

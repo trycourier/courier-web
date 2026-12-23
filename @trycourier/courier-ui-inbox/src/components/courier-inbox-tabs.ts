@@ -187,6 +187,11 @@ export class CourierInboxTabs extends CourierBaseElement {
     this.render();
   }
 
+  /** The dataset ID of the tab that's open. */
+  public get selectedTabId(): string | undefined {
+    return this._selectedTabId;
+  }
+
   public setSelectedTab(tabId: string) {
     this._selectedTabId = tabId;
     this.reloadTabs();
