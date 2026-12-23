@@ -739,12 +739,14 @@ export class CourierInboxDatastore {
         other.includesUnreadOf(dataset) &&
         (otherIndex < index || !dataset.includesUnreadOf(other))));
 
-    const counts = datasets.map(dataset => dataset.totalUnreadCount);
-    if (counts.length < 2) {
-      return counts[0] ?? 0;
+    // The total can't be lower than any one tab's count. A tab that hasn't loaded, or failed to,
+    // reads zero even when it includes others that have unread messages.
+    const highestCount = Math.max(0, ...candidates.map(dataset => dataset.totalUnreadCount));
+    if (datasets.length < 2) {
+      return highestCount;
     }
 
-    let total = counts.reduce((sum, count) => sum + count, 0);
+    let total = datasets.reduce((sum, dataset) => sum + dataset.totalUnreadCount, 0);
     const seenIds = new Set<string>();
     for (const dataset of datasets) {
       for (const message of dataset.loadedMessages) {
@@ -761,8 +763,7 @@ export class CourierInboxDatastore {
       }
     }
 
-    // A tab whose count hasn't loaded yet reads zero, so the overlap can outweigh it.
-    return Math.max(total, ...counts);
+    return Math.max(total, highestCount);
   }
 
   private async fetchNextPageForDataset(props: { dataset: CourierInboxDataset }): Promise<InboxDataSet | null> {

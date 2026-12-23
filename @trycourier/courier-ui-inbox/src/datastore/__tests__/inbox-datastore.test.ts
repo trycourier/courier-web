@@ -565,6 +565,8 @@ describe("CourierInboxDatastore", () => {
       ["counts two tabs with the same filter once", [[tab('a', { tags: ['x'] }), 2], [tab('b', { tags: ['x'] }), 2]], 2],
       ["counts a narrower tag tab once", [[tab('one', { tags: ['x'] }), 1], [tab('two', { tags: ['x', 'y'] }), 4]], 4],
       ["counts a more recent window once", [[tab('week', { from: '2026-01-07' }), 1], [tab('month', { from: '2026-01-01' }), 4]], 4],
+      ["shows a tab's count when the one that includes it didn't load", [[tab('all', {}), 0], [tab('mentions', { tags: ['mention'] }), 4]], 4],
+      ["shows the highest count when the tab that includes both didn't load", [[tab('all', {}), 0], [tab('x', { tags: ['x'] }), 2], [tab('y', { tags: ['y'] }), 3]], 3],
       ["adds up tabs that don't overlap", [[tab('x', { tags: ['x'] }), 2], [tab('y', { tags: ['y'] }), 3]], 5],
     ])("%s", (_, tabs, expected) => {
       expect(setTabs(tabs).totalUnreadCount).toBe(expected);
