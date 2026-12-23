@@ -1,5 +1,11 @@
 # @trycourier/courier-ui-core
 
+## 2.5.7
+
+### Patch Changes
+
+- [#292](https://github.com/trycourier/courier-web/pull/292) [`66073b6`](https://github.com/trycourier/courier-web/commit/66073b6933a13ec8ce501900a2e5208c4b9ba764) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Keep following the system light/dark setting after a component is removed and added back to the page, so a moved or reparented `<courier-preferences>` still switches with the OS
+
 ## 2.5.6
 
 ### Patch Changes
