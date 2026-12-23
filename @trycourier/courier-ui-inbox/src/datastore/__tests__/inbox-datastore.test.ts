@@ -14,17 +14,21 @@ const mockBatchOpen = jest.fn();
 const mockRead = jest.fn();
 const mockUnread = jest.fn();
 const mockAddMessageEventListener = jest.fn();
+const mockAddReconnectListener = jest.fn();
 const mockConnect = jest.fn();
+const mockGetUnreadCounts = jest.fn();
 
 // Create mock CourierInboxSocket with mutable properties
 const mockSocket = {
   addMessageEventListener: mockAddMessageEventListener,
+  addReconnectListener: mockAddReconnectListener,
   connect: mockConnect,
   isConnecting: false,
   isOpen: false,
 };
 
 jest.mock("@trycourier/courier-js", () => ({
+  InboxMessageEvent: { NewMessage: "message" },
   Courier: {
     shared: {
       client: {
@@ -32,6 +36,7 @@ jest.mock("@trycourier/courier-js", () => ({
           getMessages: () => mockGetMessages(),
           getArchivedMessages: () => mockGetArchivedMessages(),
           getUnreadMessageCount: () => mockGetUnreadMessageCount(),
+          getUnreadCounts: (filters: unknown) => mockGetUnreadCounts(filters),
           archiveRead: () => mockArchiveRead(),
           archiveAll: () => mockArchiveAll(),
           archive: () => mockArchive(),
@@ -641,6 +646,168 @@ describe("CourierInboxDatastore", () => {
 
       expect(mockAddMessageEventListener).toHaveBeenCalled();
       expect(mockConnect).toHaveBeenCalled();
+    });
+  });
+
+  describe("catching up after a reconnect", () => {
+    const page = (nodes: InboxMessage[], options?: { unreadCount?: number, nextCursor?: string }) => ({
+      data: {
+        count: nodes.length,
+        unreadCount: options?.unreadCount ?? nodes.filter(message => !message.read).length,
+        messages: {
+          nodes,
+          pageInfo: { hasNextPage: !!options?.nextCursor, startCursor: options?.nextCursor ?? null },
+        },
+      },
+    });
+
+    const inboxIds = () =>
+      CourierInboxDatastore.shared.getDatasetById('inbox')!.messages.map(message => message.messageId);
+
+    /** Loads only the inbox tab and returns functions that act as the socket. */
+    const loadInbox = async (response: ReturnType<typeof page>) => {
+      const datastore = CourierInboxDatastore.shared;
+      mockGetMessages.mockResolvedValueOnce(response);
+      await datastore.load({ canUseCache: false, datasetIds: ['inbox'] });
+      await datastore.listenForUpdates();
+
+      const reconnect: () => Promise<void> = mockAddReconnectListener.mock.calls[0][0];
+      const receive: (envelope: unknown) => void = mockAddMessageEventListener.mock.calls[0][0];
+      return { datastore, reconnect, receive };
+    };
+
+    beforeEach(() => {
+      mockAddReconnectListener.mockReset().mockReturnValue(jest.fn());
+      mockAddMessageEventListener.mockReset().mockReturnValue(jest.fn());
+      mockGetUnreadCounts.mockReset().mockResolvedValue({ archive: 4 });
+    });
+
+    it("should show messages missed while disconnected, and update tabs that haven't loaded", async () => {
+      const [first, missed] = [getMessage(), getMessage()];
+      const { datastore, reconnect } = await loadInbox(page([first]));
+
+      mockGetMessages.mockResolvedValueOnce(page([missed, first]));
+      await reconnect();
+
+      expect(inboxIds()).toEqual([missed.messageId, first.messageId]);
+      expect(datastore.getDatasetById('inbox')!.unreadCount).toBe(2);
+      expect(Object.keys(mockGetUnreadCounts.mock.calls[0][0])).toEqual(['archive']);
+      expect(datastore.getDatasetById('archive')!.unreadCount).toBe(4);
+    });
+
+    it("should keep the pages the reader has scrolled through", async () => {
+      const [first, second, older, missed] = [getMessage(), getMessage(), getMessage(), getMessage()];
+      const { datastore, reconnect } = await loadInbox(page([first, second], { nextCursor: 'page-2' }));
+      mockGetMessages.mockResolvedValueOnce(page([older], { nextCursor: 'page-3' }));
+      await datastore.fetchNextPageOfMessages({ datasetId: 'inbox' });
+
+      mockGetMessages.mockResolvedValueOnce(page([missed, first], { nextCursor: 'new-page-2' }));
+      await reconnect();
+
+      expect(inboxIds()).toEqual([missed, first, second, older].map(message => message.messageId));
+      expect(datastore.getDatasetById('inbox')!.paginationCursor).toBe('page-3');
+    });
+
+    it("should start the list over when more than a page was missed", async () => {
+      const [old, newest, newer] = [getMessage(), getMessage(), getMessage()];
+      const { datastore, reconnect } = await loadInbox(page([old]));
+
+      mockGetMessages.mockResolvedValueOnce(page([newest, newer], { nextCursor: 'after-newer' }));
+      await reconnect();
+
+      expect(inboxIds()).toEqual([newest.messageId, newer.messageId]);
+      expect(datastore.getDatasetById('inbox')!.paginationCursor).toBe('after-newer');
+    });
+
+    it("should keep a message that arrives in realtime before the response includes it", async () => {
+      const [first, live] = [getMessage(), getMessage()];
+      const { datastore, reconnect, receive } = await loadInbox(page([first]));
+
+      let respond: (response: unknown) => void = () => { };
+      mockGetMessages.mockReturnValueOnce(new Promise(resolve => { respond = resolve; }));
+      const refreshed = reconnect();
+      receive({ event: 'message', messageId: live.messageId, data: live });
+      respond(page([first]));
+      await refreshed;
+
+      expect(inboxIds()).toEqual([live.messageId, first.messageId]);
+      expect(datastore.getDatasetById('inbox')!.unreadCount).toBe(2);
+    });
+
+    /** Reconnects, runs `meanwhile` before the refetch responds, then responds. */
+    const reconnectWhile = async (reconnect: () => Promise<void>, response: unknown, meanwhile: () => unknown) => {
+      let respond: (response: unknown) => void = () => { };
+      mockGetMessages.mockReturnValueOnce(new Promise(resolve => { respond = resolve; }));
+      const refreshed = reconnect();
+      await meanwhile();
+      respond(response);
+      await refreshed;
+    };
+
+    it("should show a message once when its event arrives after the response that has it", async () => {
+      const [first, live] = [getMessage(), getMessage()];
+      const { datastore, reconnect, receive } = await loadInbox(page([first]));
+
+      mockGetMessages.mockResolvedValueOnce(page([live, first]));
+      await reconnect();
+      receive({ event: 'message', messageId: live.messageId, data: live });
+
+      expect(inboxIds()).toEqual([live.messageId, first.messageId]);
+      expect(datastore.getDatasetById('inbox')!.unreadCount).toBe(2);
+    });
+
+    it("should load the next page after the refetch when the reader scrolls during it", async () => {
+      const [first, second, third] = [getMessage(), getMessage(), getMessage()];
+      const { datastore, reconnect } = await loadInbox(page([first, second], { unreadCount: 3, nextCursor: 'page-2' }));
+
+      let nextPage: Promise<unknown> | undefined;
+      await reconnectWhile(reconnect, page([first, second], { unreadCount: 3, nextCursor: 'page-2' }), () => {
+        nextPage = datastore.fetchNextPageOfMessages({ datasetId: 'inbox' });
+        mockGetMessages.mockResolvedValueOnce(page([third]));
+      });
+      await nextPage;
+
+      expect(inboxIds()).toEqual([first, second, third].map(message => message.messageId));
+      expect(datastore.getDatasetById('inbox')!.unreadCount).toBe(3);
+    });
+
+    it("should keep a read and an archive made while the refetch was running", async () => {
+      const [read, archived, other] = [getMessage(), getMessage(), getMessage()];
+      const response = page([read, archived, other]);
+      const { datastore, reconnect } = await loadInbox(response);
+
+      await reconnectWhile(reconnect, response, async () => {
+        await datastore.readMessage({ message: read });
+        await datastore.archiveMessage({ message: archived });
+      });
+
+      const inbox = datastore.getDatasetById('inbox')!;
+      expect(inboxIds()).toEqual([read.messageId, other.messageId]);
+      expect(inbox.messages[0].read).toBeDefined();
+      expect(inbox.unreadCount).toBe(1);
+    });
+
+    it("should remember what another device read when the message is archived here", async () => {
+      const message = getMessage();
+      const { datastore, reconnect } = await loadInbox(page([message]));
+
+      const readElsewhere = { ...message, read: "2026-01-01T00:00:00Z" };
+      mockGetMessages.mockResolvedValueOnce(page([readElsewhere]));
+      await reconnect();
+      await datastore.archiveMessage({ message: readElsewhere });
+
+      // Four is what the server reported for the archive.
+      expect(datastore.getDatasetById('archive')!.unreadCount).toBe(4);
+    });
+
+    it("should leave the list alone when the refetch fails", async () => {
+      const first = getMessage();
+      const { reconnect } = await loadInbox(page([first]));
+
+      mockGetMessages.mockRejectedValueOnce(new Error('offline'));
+      await expect(reconnect()).resolves.toBeUndefined();
+
+      expect(inboxIds()).toEqual([first.messageId]);
     });
   });
 

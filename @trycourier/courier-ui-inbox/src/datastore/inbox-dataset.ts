@@ -38,6 +38,9 @@ export class CourierInboxDataset {
    */
   private _nextPageFetch?: Promise<InboxDataSet | null>;
 
+  /** Settles when the {@link refresh} that's running does, whether or not it worked. */
+  private _refresh?: Promise<void>;
+
   /**
    * Incremented each time the first page is fetched. A next-page fetch that started
    * before a reload continues the old list, so its page is dropped rather than appended.
@@ -120,9 +123,14 @@ export class CourierInboxDataset {
    * Add a message to the dataset if it qualifies based on the dataset's filters.
    *
    * @param message the message to add
-   * @returns true if the message was added, otherwise false
+   * @returns true if the message was added, false if it doesn't qualify or is already here
    */
   addMessage(message: InboxMessage, insertIndex: number = 0): boolean {
+    // A fetch can return a message just before its realtime event arrives.
+    if (this.indexOfMessage(message) > -1) {
+      return false;
+    }
+
     const messageCopy = copyMessage(message);
     if (this.messageQualifiesForDataset(messageCopy)) {
       this._messages.splice(insertIndex, 0, messageCopy);
@@ -370,7 +378,96 @@ export class CourierInboxDataset {
     });
   }
 
+  /**
+   * Refetch the first page without losing the reader's place, to catch up after the realtime
+   * connection was down. {@link loadDataset} starts the list over instead.
+   *
+   * @returns the first page as it's now shown, or nothing if a newer load replaced this one
+   */
+  refresh(): Promise<InboxMessage[]> {
+    const refresh = this.refetchFirstPage();
+    const settled = refresh.then(() => { }, () => { });
+    this._refresh = settled;
+    void settled.then(() => {
+      if (this._refresh === settled) {
+        this._refresh = undefined;
+      }
+    });
+    return refresh;
+  }
+
+  private async refetchFirstPage(): Promise<InboxMessage[]> {
+    const generation = ++this._loadGeneration;
+    this._nextPageFetch = undefined;
+    const before = new Map(this._messages.map(message => [message.messageId, message]));
+
+    const fetchedDataset = await this.fetchMessages();
+
+    // As in loadDataset: a newer load has landed since, or the user has changed.
+    if (generation <= this._appliedGeneration) {
+      return [];
+    }
+    this._appliedGeneration = generation;
+
+    const current = new Map(this._messages.map(message => [message.messageId, message]));
+    const fetchedIds = new Set(fetchedDataset.messages.map(message => message.messageId));
+    let unreadCount = fetchedDataset.unreadCount;
+
+    // The reader can read or archive a message while the fetch is running, and the response may
+    // be from before that. A changed message is always a new object, so what they did wins.
+    const firstPage = fetchedDataset.messages.flatMap(fetched => {
+      const messageBefore = before.get(fetched.messageId);
+      const messageNow = current.get(fetched.messageId);
+      if (!messageBefore || messageBefore === messageNow) {
+        return [fetched];
+      }
+      if (!messageNow) {
+        unreadCount -= fetched.read ? 0 : 1;
+        return [];
+      }
+      unreadCount += this.calculateUnreadChange(fetched, messageNow);
+      return [messageNow];
+    });
+
+    // Pages loaded beyond the first are still good if they continue the page just fetched.
+    // With no overlap there may be a gap between the two, so the list starts over.
+    const lastFetchedIndex = this._messages.reduce(
+      (last, { messageId }, index) => fetchedIds.has(messageId) ? index : last, -1);
+    const olderMessages = fetchedDataset.canPaginate && lastFetchedIndex > -1
+      ? this._messages.slice(lastFetchedIndex + 1)
+      : [];
+
+    // Messages that arrived in realtime during the fetch can be too new for its response.
+    const arrivedDuringFetch = this._messages.filter(({ messageId }) =>
+      !before.has(messageId) && !fetchedIds.has(messageId));
+    unreadCount += arrivedDuringFetch.filter(message => !message.read).length;
+
+    this._messages = [
+      ...arrivedDuringFetch.filter(message => !olderMessages.includes(message)),
+      ...firstPage,
+      ...olderMessages,
+    ];
+    this.totalUnreadCount = unreadCount;
+    if (olderMessages.length === 0) {
+      this._hasNextPage = fetchedDataset.canPaginate;
+      this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
+    }
+
+    this._datastoreListeners.forEach(listener => {
+      listener.events.onDataSetChange?.(this.toInboxDataset());
+      listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
+      listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
+    });
+
+    return firstPage;
+  }
+
   async fetchNextPageOfMessages(): Promise<InboxDataSet | null> {
+    // A refresh decides where the next page starts, so wait for one that's running.
+    if (this._refresh) {
+      await this._refresh;
+    }
+
     if (this._nextPageFetch) {
       return this._nextPageFetch;
     }

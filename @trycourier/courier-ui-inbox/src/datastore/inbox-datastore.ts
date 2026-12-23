@@ -40,6 +40,7 @@ export class CourierInboxDatastore {
   private _datasets: Map<string, CourierInboxDataset> = new Map();
   private _listeners: CourierInboxDataStoreListener[] = [];
   private _removeMessageEventListener?: () => void;
+  private _removeReconnectListener?: () => void;
   private _pendingOpenMessageIds = new Set<string>();
   private _openBatchTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -174,7 +175,10 @@ export class CourierInboxDatastore {
         this._removeMessageEventListener();
       }
 
+      this._removeReconnectListener?.();
+
       this._removeMessageEventListener = socket.addMessageEventListener(event => this.handleMessageEvent(event));
+      this._removeReconnectListener = socket.addReconnectListener(() => this.refreshAfterReconnect());
 
       // If the socket is already connecting or open, return early
       if (socket.isConnecting || socket.isOpen) {
@@ -188,6 +192,40 @@ export class CourierInboxDatastore {
     } catch (error) {
       Courier.shared.client?.options.logger?.error('Failed to connect socket:', error);
     }
+  }
+
+  /**
+   * Fetch what was missed while the socket was disconnected, since the server doesn't replay it.
+   *
+   * Tabs whose messages have loaded are refetched. The rest only show a badge, so they only
+   * need their count. A failure is logged and leaves what's on screen alone.
+   */
+  private async refreshAfterReconnect(): Promise<void> {
+    const client = Courier.shared.client;
+    if (!client?.options.userId) {
+      return;
+    }
+
+    this.resetIfUserChanged();
+
+    const logError = (error: unknown) => {
+      client.options.logger?.error(`[${CourierInboxDatastore.TAG}] Failed to refresh after reconnecting:`, error);
+    };
+
+    const loadedDatasets = Array.from(this._datasets.values()).filter(dataset => dataset.hasLoaded);
+    const unloadedIds = Array.from(this._datasets.keys()).filter(id => !this._datasets.get(id)?.hasLoaded);
+
+    await Promise.all([
+      ...loadedDatasets.map(dataset => dataset.refresh()
+        .then(messages => {
+          // Overwrites, unlike a load: these can have been read or changed on another device.
+          for (const message of messages) {
+            this._globalMessages.set(message.messageId, message);
+          }
+        })
+        .catch(logError)),
+      this.loadUnreadCountsForTabs(unloadedIds).catch(logError),
+    ]);
   }
 
   /**

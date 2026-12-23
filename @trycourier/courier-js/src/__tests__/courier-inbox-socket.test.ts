@@ -1,5 +1,6 @@
 import { CourierClientOptions } from "../client/courier-client";
 import { CourierInboxSocket } from "../socket/courier-inbox-socket";
+import { CourierSocket } from "../socket/courier-socket";
 import { Logger } from "../utils/logger";
 import { CourierApiUrls } from "../types/courier-api-urls";
 import WebSocketServer from "jest-websocket-mock";
@@ -284,6 +285,134 @@ describe('CourierInboxSocket', () => {
 
       // Just the 1st ping (before the socket was closed)
       expect(pingMessages).toHaveLength(1)
+    });
+  });
+
+  describe('reconnecting', () => {
+    const NEW_MESSAGE = { event: InboxMessageEvent.NewMessage, messageId: 'm1', data: { messageId: 'm1' } };
+
+    const waitFor = async (condition: () => boolean) => {
+      for (let i = 0; i < 100 && !condition(); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(condition()).toBe(true);
+    };
+
+    const defaultBackoff = (CourierSocket as any)['BACKOFF_INTERVALS_IN_MILLIS'];
+    let socket: CourierInboxSocket;
+
+    beforeEach(() => {
+      (CourierSocket as any)['BACKOFF_INTERVALS_IN_MILLIS'] = [100, 100, 100, 100, 100];
+    });
+
+    afterEach(() => {
+      // Otherwise it reconnects to the next test's server.
+      socket.close();
+      (CourierSocket as any)['BACKOFF_INTERVALS_IN_MILLIS'] = defaultBackoff;
+    });
+
+    it('should keep delivering messages after the connection drops and is retried', async () => {
+      socket = new CourierInboxSocket(OPTIONS);
+      const messageListener = jest.fn();
+      const reconnectListener = jest.fn();
+      socket.addMessageEventListener(messageListener);
+      socket.addReconnectListener(reconnectListener);
+
+      socket.connect();
+      await mockServer.connected;
+      expect(reconnectListener).not.toHaveBeenCalled();
+
+      mockServer.close({ code: 1006, reason: '', wasClean: false });
+      mockServer = new WebSocketServer(WEB_SOCKET_URL, { jsonProtocol: true });
+      await waitFor(() => socket.isOpen);
+
+      mockServer.send(NEW_MESSAGE);
+      expect(messageListener).toHaveBeenCalledTimes(1);
+      expect(reconnectListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('should report a connection that only succeeds on a retry, since messages were missed', async () => {
+      mockServer.close();
+      socket = new CourierInboxSocket(OPTIONS);
+      const reconnectListener = jest.fn();
+      socket.addReconnectListener(reconnectListener);
+
+      await expect(socket.connect()).rejects.toBeDefined();
+      mockServer = new WebSocketServer(WEB_SOCKET_URL, { jsonProtocol: true });
+      await waitFor(() => socket.isOpen);
+
+      expect(reconnectListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not report a reconnect when the application closes the socket and connects again', async () => {
+      socket = new CourierInboxSocket(OPTIONS);
+      socket.connect();
+      await mockServer.connected;
+      socket.close();
+      await waitFor(() => (socket as any).webSocket.readyState === WebSocket.CLOSED);
+
+      const reconnectListener = jest.fn();
+      socket.addReconnectListener(reconnectListener);
+      socket.connect();
+      await waitFor(() => socket.isOpen);
+
+      expect(reconnectListener).not.toHaveBeenCalled();
+    });
+
+    it('should keep delivering messages after the server asks the client to reconnect', async () => {
+      socket = new CourierInboxSocket(OPTIONS);
+      const messageListener = jest.fn();
+      const reconnectListener = jest.fn();
+      socket.addMessageEventListener(messageListener);
+      socket.addReconnectListener(reconnectListener);
+
+      socket.connect();
+      await mockServer.connected;
+
+      mockServer.send({ event: 'reconnect', retryAfter: 0.1, code: 1012, message: 'Server is going away!' });
+      expect(socket.isOpen).toBe(false);
+      await waitFor(() => socket.isOpen);
+
+      mockServer.send(NEW_MESSAGE);
+      expect(messageListener).toHaveBeenCalledTimes(1);
+      expect(reconnectListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('should remove listeners when the application closes the socket', async () => {
+      socket = new CourierInboxSocket(OPTIONS);
+      const messageListener = jest.fn();
+      const reconnectListener = jest.fn();
+      socket.addMessageEventListener(messageListener);
+      socket.addReconnectListener(reconnectListener);
+
+      socket.connect();
+      await mockServer.connected;
+      socket.close();
+      await waitFor(() => (socket as any).webSocket.readyState === WebSocket.CLOSED);
+
+      socket.connect();
+      await waitFor(() => socket.isOpen);
+
+      mockServer.send(NEW_MESSAGE);
+      expect(messageListener).not.toHaveBeenCalled();
+      expect(reconnectListener).not.toHaveBeenCalled();
+    });
+
+    it('should ignore a late close event from a connection that has been replaced', async () => {
+      socket = new CourierInboxSocket(OPTIONS);
+      socket.connect();
+      await mockServer.connected;
+      const replaced = (socket as any).webSocket as WebSocket;
+
+      mockServer.send({ event: 'reconnect', retryAfter: 0.05, code: 1012, message: 'Server is going away!' });
+      await waitFor(() => socket.isOpen);
+
+      const retrySpy = jest.spyOn(socket as any, 'retryConnection');
+      const onCloseSpy = jest.spyOn(socket, 'onClose');
+      replaced.dispatchEvent(Object.assign(new Event('close'), { code: 1006, reason: '' }));
+
+      expect(retrySpy).not.toHaveBeenCalled();
+      expect(onCloseSpy).not.toHaveBeenCalled();
     });
   });
 
