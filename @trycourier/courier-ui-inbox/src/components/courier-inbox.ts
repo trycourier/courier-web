@@ -268,7 +268,7 @@ export class CourierInbox extends CourierBaseElement {
     CourierInboxDatastore.shared.registerFeeds(this._feeds);
 
     // Create the data store listener. It leaves out onError, which reports a failed read,
-    // archive or tracking request: the reader can't act on one, so the list stays as it is.
+    // archive or tracking request. The error state would take the reader's messages away.
     // A failed load rejects instead, and shows the error state where it's awaited.
     this._datastoreListener = new CourierInboxDataStoreListener({
       // A next-page fetch also emits onPageAdded, but this already carries the

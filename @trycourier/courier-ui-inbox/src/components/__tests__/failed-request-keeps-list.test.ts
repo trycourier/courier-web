@@ -4,9 +4,8 @@ import { CourierInboxDatastore } from "../../datastore/inbox-datastore";
 import { CourierInboxDataStoreListener } from "../../datastore/datastore-listener";
 
 /**
- * Reading, archiving and tracking a message each send a request of their own. When one fails
- * there's nothing the reader can do about it, so the list keeps what it's showing. The change
- * is undone, and the host still hears about the error.
+ * Reading, archiving and tracking a message each send a request of their own. When one fails,
+ * the list keeps its messages, the change is undone, and the host hears about the error.
  */
 
 const datastore = CourierInboxDatastore.shared;
