@@ -1,5 +1,11 @@
 # @trycourier/courier-ui-core
 
+## 2.5.6
+
+### Patch Changes
+
+- [#289](https://github.com/trycourier/courier-web/pull/289) [`ccca967`](https://github.com/trycourier/courier-web/commit/ccca96722d8504e42e79c2854d03208196a4cfd6) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Fix `setLightTheme` and `setDarkTheme` not applying after `setMode` forces a mode that differs from the system's
+
 ## 2.5.5
 
 ### Patch Changes

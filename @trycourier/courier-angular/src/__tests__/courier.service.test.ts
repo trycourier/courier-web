@@ -6,7 +6,7 @@ import {
   type CourierInboxState,
   type CourierToastState,
 } from "../services/courier.service";
-import { env, waitFor } from "./utils";
+import { describeLive, env, waitFor } from "./utils";
 
 function getSignInProps(): CourierProps {
   return {
@@ -25,7 +25,7 @@ function getSignInProps(): CourierProps {
   };
 }
 
-describe("CourierService (E2E)", () => {
+describeLive("CourierService (E2E)", () => {
   let service: CourierService;
   let subscriptions: Subscription[];
 

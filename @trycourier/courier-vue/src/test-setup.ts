@@ -1,7 +1,11 @@
+import path from "node:path";
+import dotenv from "dotenv";
 import { vi } from "vitest";
 
-// Load env vars from a local .env (no-op in CI, where they come from secrets).
-import "dotenv/config";
+// Live-API suites read their credentials from the repo-root .env.test (copy
+// .env.test.example). In CI they come from secrets instead, and dotenv never
+// overrides a variable that is already set.
+dotenv.config({ path: path.resolve(__dirname, "../../../.env.test") });
 
 // jsdom does not provide fetch; courier-js uses it for HTTP.
 import "cross-fetch/polyfill";

@@ -1,20 +1,8 @@
-import dotenv from 'dotenv';
-import path from 'path';
 import '@jest/globals';
 import fetchMock from 'jest-fetch-mock';
 import crypto from 'crypto';
 
-dotenv.config({
-  path: path.resolve(__dirname, '../../../.env.test')
-});
-
-console.log('🔑 Environment variables:');
-console.log(JSON.stringify({
-  USER_ID: process.env.USER_ID,
-  PUBLIC_API_KEY: process.env.PUBLIC_API_KEY,
-  JWT: process.env.JWT,
-  TENANT_ID: process.env.TENANT_ID
-}, null, 2));
+// No suite here calls the live API, so there is no .env to load.
 
 // Polyfill fetch for Jest but don't mock it.
 fetchMock.enableMocks();

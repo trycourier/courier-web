@@ -25,7 +25,7 @@ a source edit isn't visible to tests or examples until you rebuild.
 yarn install
 yarn build-packages          # build all packages (needed before tests/examples resolve)
 yarn sync                    # clean reinstall + rebuild, when things look stale
-yarn test:all                # every package's suite
+yarn test:all                # every package's suite; live-API suites need .env.test (see run-tests)
 yarn workspace @trycourier/<pkg> run test
 yarn workspace <example> run dev
 yarn check-examples          # build, type-check, and lint every example (after build-packages)
@@ -33,7 +33,7 @@ yarn test:examples           # smoke-test every example page in Chromium (after 
 yarn generate-api-docs       # refresh api/*.api.md after an intentional API change
 yarn build-packages:ci       # what CI runs: build + API report check
 yarn verify-published        # check npm serves the versions this checkout claims
-yarn analyze <package>       # build one package and print its bundle + gzip size
+yarn analyze <package>       # build one Vite package (e.g. courier-ui-inbox), print bundle + gzip sizes
 ```
 
 ## Skills
@@ -57,6 +57,8 @@ places a change of that kind has to touch.
 
 - Match the surrounding code's style, naming, and comment density. Comments explain
   *why*, not *what*.
+- UI changes follow [DESIGN.md](DESIGN.md): the palette, the theming model, and the
+  UX decisions the components share.
 - A behavior change to a component needs both: a test where the behavior can be
   expressed, and a check in a real browser via an example app — jsdom has no
   hit-testing, no `:hover`, no layout, and no CSS animations, so hover, stacking,

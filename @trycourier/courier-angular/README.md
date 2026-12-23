@@ -12,6 +12,8 @@ Add a real-time notification inbox, toasts, and a preference center to your Angu
 
 > **Not using Angular?** Use [`@trycourier/courier-react`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-react) for React, [`@trycourier/courier-vue`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-vue) for Vue, or the [`@trycourier/courier-ui-inbox`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-ui-inbox) Web Components for any other JavaScript project.
 
+> **Want to see it working?** The [Angular example app](https://github.com/trycourier/courier-web/tree/main/examples/angular) has runnable pages for the inbox, popup menu, toasts, and preferences, each linking to its source.
+
 > **Building with an AI coding agent?** Connect [Courier's MCP server and skills](https://www.courier.com/docs/get-started/build-with-ai) so your agent writes current Courier code.
 
 ## Installation

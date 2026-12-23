@@ -73,12 +73,15 @@ describe('preview markdown safety', () => {
       '**' + 'a '.repeat(10000)
     ];
 
-    const started = Date.now();
+    // CPU time, not wall time: `yarn test:all` runs seven suites at once, and on a busy
+    // machine the wall clock alone went past the bound while this process did no extra work.
+    const started = process.cpuUsage();
     inputs.forEach(input => expect(typeof render(input)).toBe('string'));
+    const { user, system } = process.cpuUsage(started);
 
-    // Generous next to the ~35ms these actually take, so the bound catches a blowup rather than
+    // Generous next to the ~1s of CPU these take, so the bound catches a blowup rather than
     // a slow machine.
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect((user + system) / 1000).toBeLessThan(5000);
   });
 
   it('never escapes the allowlist, whatever it is fed', () => {

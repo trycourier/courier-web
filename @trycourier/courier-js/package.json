@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-js",
-  "version": "3.7.3",
+  "version": "3.7.5",
   "description": "Browser API client for Courier in-app notifications: inbox messages, user preferences, and real-time updates. Powers Courier's React, Vue, Angular, and Web Components SDKs.",
   "exports": {
     ".": {
@@ -17,7 +17,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "build:ci": "yarn build && yarn generate-api-doc",
     "watch": "vite build --watch",
     "preview": "vite preview",

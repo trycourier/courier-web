@@ -1,6 +1,6 @@
-import { env, getClient } from './utils';
+import { describeLive, env, getClient } from './utils';
 
-describe('BrandClient', () => {
+describeLive('BrandClient', () => {
   const courierClient = getClient();
 
   it('should fetch brand settings successfully', async () => {

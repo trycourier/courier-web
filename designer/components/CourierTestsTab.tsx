@@ -3,7 +3,7 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CourierTrackingEvent } from '@trycourier/courier-js';
-import { useCourier } from '@trycourier/courier-react';
+import { useCourier, type CourierApiUrls } from '@trycourier/courier-react';
 import { Check, Copy, Loader2, Play, X } from 'lucide-react';
 import {
   type ApiEnvironment,
@@ -34,7 +34,10 @@ interface CourierTestsTabProps {
   authUserId: string;
   sharedFieldValues: TestsSharedFieldValues;
   apiEnvironment?: TestApiEnvironment;
-  onRunControlsReady?: (controls: RunAllControls) => void;
+  /** The saved environment's URLs. Its API key must only be sent to these. */
+  apiUrls: CourierApiUrls;
+  /** Called with null when the tab unmounts, so nothing can start its tests after that. */
+  onRunControlsReady?: (controls: RunAllControls | null) => void;
   onBatchRunningChange?: (running: boolean) => void;
   onRegisterApplySharedDefaults?: (apply: (values: TestsSharedFieldValues) => void) => void;
 }
@@ -150,6 +153,7 @@ export function CourierTestsTab({
   authUserId,
   sharedFieldValues,
   apiEnvironment = 'production',
+  apiUrls,
   onRunControlsReady,
   onBatchRunningChange,
   onRegisterApplySharedDefaults,
@@ -162,8 +166,9 @@ export function CourierTestsTab({
   const templateCtxRef = useRef({
     authUserId: '',
     shared: DEFAULT_TESTS_SHARED_FIELDS,
+    apiUrls,
   });
-  templateCtxRef.current = { authUserId, shared: sharedFieldValues };
+  templateCtxRef.current = { authUserId, shared: sharedFieldValues, apiUrls };
 
   const effectiveTemplateUserId = () =>
     templateCtxRef.current.shared.userId.trim() || templateCtxRef.current.authUserId;
@@ -281,9 +286,9 @@ export function CourierTestsTab({
         const scope = inputString(inputs, 'scope');
         const expiresIn = inputString(inputs, 'expires_in', '7d');
         const userIdInput = inputString(inputs, 'userId', authUserId);
-        const apiUrls = apiEnvironment === 'custom'
-          ? courier.shared.client?.options?.apiUrls ?? getPresetApiUrls('production')
-          : getPresetApiUrls(apiEnvironment);
+        // From the saved settings, like the key. The SDK client can still be signed in
+        // to another environment.
+        const { apiUrls } = templateCtxRef.current;
         const courierRest = apiUrls.courier.rest;
 
         const repo = new CourierRepo();
@@ -1021,7 +1026,7 @@ export function CourierTestsTab({
 
   const applySharedToAllDrafts = useCallback((values: TestsSharedFieldValues) => {
     const saved = templateCtxRef.current;
-    templateCtxRef.current = { authUserId: saved.authUserId, shared: values };
+    templateCtxRef.current = { ...saved, shared: values };
     setInputDrafts((prev) => {
       try {
         const next: Record<string, string> = { ...prev };
@@ -1160,11 +1165,16 @@ export function CourierTestsTab({
   const testsBySectionRef = useRef(testsBySection);
   testsBySectionRef.current = testsBySection;
 
+  const mountedRef = useRef(false);
+
   const runAllTests = useCallback(async () => {
     onBatchRunningChange?.(true);
     try {
       const allTests = testsBySectionRef.current.flatMap((s) => s.tests);
       for (const test of allTests) {
+        // The tab unmounts when the page signs in again or its environment isn't
+        // available. The rest of the batch would run with the old settings.
+        if (!mountedRef.current) break;
         await runTestRef.current(test);
       }
     } finally {
@@ -1173,7 +1183,12 @@ export function CourierTestsTab({
   }, [onBatchRunningChange]);
 
   useEffect(() => {
+    mountedRef.current = true;
     onRunControlsReady?.({ runAllTests });
+    return () => {
+      mountedRef.current = false;
+      onRunControlsReady?.(null);
+    };
   }, [onRunControlsReady, runAllTests]);
 
   return (

@@ -34,7 +34,7 @@ The stylesheet is the same file in every showcase. Change it in `react-latest` a
 
 1. **Same route paths.** Each showcase's catalog must list the identical set of paths as `react-latest/src/catalog.tsx`. The catalog drives the `Examples` index page, the routes, and each page's header (title, description, source link); the `Home` page is the entry point.
 2. **Same demos.** Each route renders the framework-native equivalent of the same react-latest page — same feature, same copy (with the framework name swapped), same inline styling/intent.
-3. **Same credentials wiring.** Authenticate with `VITE_USER_ID` / `VITE_JWT` (Vite) or `NEXT_PUBLIC_*` (Next). `vue`/`angular`/`web-js` share one `.env` via Vite's `envDir: ../web-js`; see [add-example-app](../add-example-app/SKILL.md). Every app renders signed out, with the setup notice, so a fresh clone works before any `.env` exists.
+3. **Same credentials wiring.** Authenticate with `VITE_USER_ID` / `VITE_JWT` (Vite) or `NEXT_PUBLIC_*` (Next). `vue` and `angular` read `examples/web-js/.env` through Vite's `envDir: ../web-js`; `react-latest` and `react-17` read their own `.env`; `next-latest` reads its `.env.local`. See [run-example-app](../run-example-app/SKILL.md#authentication--credentials). Every app renders signed out, with the setup notice, so a fresh clone works before any env file exists.
 
 ## Workflow: porting a change across showcases
 
