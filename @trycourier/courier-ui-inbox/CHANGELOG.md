@@ -1,5 +1,16 @@
 # @trycourier/courier-ui-inbox
 
+## 2.7.11
+
+### Patch Changes
+
+- [#294](https://github.com/trycourier/courier-web/pull/294) [`bab7364`](https://github.com/trycourier/courier-web/commit/bab7364b8c3ce868be45329331b2a929369eb10e) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Fix a slow failed tab load on `<courier-inbox>` replacing newer messages with the error state. If you switched away from a tab and back while its first load was still running, and that load failed after the newer one finished, the list showed the error. Now only the latest load for a tab can show its error state.
+
+- [#292](https://github.com/trycourier/courier-web/pull/292) [`66073b6`](https://github.com/trycourier/courier-web/commit/66073b6933a13ec8ce501900a2e5208c4b9ba764) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Restyle the inbox error state on a theme or system light/dark change. When a reload fails (after sign-in, on mount, on retry, after `setFeeds`, or from `refresh()`), show the error state if the tab on screen failed and has no messages to keep, and log it instead of rejecting unhandled when nothing awaits it. A failure in another tab, or one a newer load has replaced, leaves the tab on screen alone. Signing in as a different user now drops the previous user's messages and unread counts from every registered feed, so a failed or late response can't bring them back. That includes a response still on its way when `setFeeds` runs, and opens not yet sent. A new inbox shows the loading skeleton, not "No Messages", while the next user's messages load, and a failed duplicate request no longer replaces a tab's messages. The error and empty states now sit near the middle of a fixed-height inbox instead of below it.
+
+- Updated dependencies [[`66073b6`](https://github.com/trycourier/courier-web/commit/66073b6933a13ec8ce501900a2e5208c4b9ba764)]:
+  - @trycourier/courier-ui-core@2.5.7
+
 ## 2.7.10
 
 ### Patch Changes

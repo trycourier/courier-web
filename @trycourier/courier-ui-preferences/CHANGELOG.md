@@ -1,5 +1,14 @@
 # @trycourier/courier-ui-preferences
 
+## 1.3.10
+
+### Patch Changes
+
+- [#294](https://github.com/trycourier/courier-web/pull/294) [`bab7364`](https://github.com/trycourier/courier-web/commit/bab7364b8c3ce868be45329331b2a929369eb10e) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Fix host CSS that overrides `<courier-preferences>` section and topic styles losing after a load. When the sections came back after the loading skeleton, their `<style>` tags were added at the end of `<head>`, after any host stylesheet added since the element mounted, so equal-specificity overrides stopped applying. The element now adds those tags when it mounts and keeps them in place until it's removed.
+
+- Updated dependencies [[`66073b6`](https://github.com/trycourier/courier-web/commit/66073b6933a13ec8ce501900a2e5208c4b9ba764)]:
+  - @trycourier/courier-ui-core@2.5.7
+
 ## 1.3.9
 
 ### Patch Changes
