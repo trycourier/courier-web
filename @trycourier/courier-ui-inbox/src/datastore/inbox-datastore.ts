@@ -984,6 +984,7 @@ export class CourierInboxDatastore {
 
     const [, ...laterChanges] = this._changes.splice(index);
     const datasets = Array.from(this._datasets.values());
+    const emptyDatasets = new Set(datasets.filter(dataset => dataset.isEmpty));
     datasets.forEach(dataset => dataset.pauseEvents());
 
     try {
@@ -1000,7 +1001,15 @@ export class CourierInboxDatastore {
       datasets.forEach(dataset => dataset.resumeEvents());
     }
 
-    datasets.forEach(dataset => dataset.notifyDataSetChange());
+    datasets.forEach(dataset => {
+      // It was empty and still is, so only its count can have changed. Reporting the whole
+      // dataset would replace an error on screen with "No messages".
+      if (dataset.isEmpty && emptyDatasets.has(dataset)) {
+        dataset.notifyUnreadCountChange();
+      } else {
+        dataset.notifyDataSetChange();
+      }
+    });
   }
 
   /**

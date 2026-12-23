@@ -280,8 +280,8 @@ export class CourierInbox extends CourierBaseElement {
       onDataSetChange: (dataset: InboxDataSet) => {
         if (this._currentTabId === dataset.id) {
           // Loading for a new user empties the dataset first. Show the skeleton, not "No messages".
-          // Undoing a failed Read All also reports a tab whose load failed. Its error stays up,
-          // because no load is running that would end the skeleton.
+          // Undoing a failed Read All also reports a tab whose load failed, if a message has
+          // arrived since. Its error stays up, because no load is running to end the skeleton.
           if (CourierInboxDatastore.shared.hasLoadedDataset(dataset.id)) {
             this._list?.setDataSet(dataset);
           } else if (!this._list?.isShowingError) {

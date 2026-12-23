@@ -328,6 +328,10 @@ export class CourierInboxDataset {
     this.reset();
   }
 
+  get isEmpty(): boolean {
+    return this._messages.length === 0;
+  }
+
   /** False until the first page has loaded, and again after a reset. */
   get hasLoaded(): boolean {
     return this._firstFetchComplete;
@@ -428,8 +432,13 @@ export class CourierInboxDataset {
 
   /** Report the whole dataset, for changes that aren't about one message. */
   notifyDataSetChange(): void {
+    this.notify(listener => listener.events.onDataSetChange?.(this.toInboxDataset()));
+    this.notifyUnreadCountChange();
+  }
+
+  /** Report only the counts, for changes that leave the messages alone. */
+  notifyUnreadCountChange(): void {
     this.notify(listener => {
-      listener.events.onDataSetChange?.(this.toInboxDataset());
       listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
       listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
     });

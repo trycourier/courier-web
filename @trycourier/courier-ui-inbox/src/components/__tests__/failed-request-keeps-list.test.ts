@@ -294,6 +294,34 @@ describe("A failed request while the error state is up", () => {
     expect(onScreen(inbox)).toMatchObject({ loading: false, state: NETWORK_DOWN.message });
   });
 
+  it.each<[string, () => Promise<unknown>]>([
+    ["read all", () => datastore.readAllMessages()],
+    ["archive all", () => datastore.archiveAllMessages()],
+    ["archive read", () => datastore.archiveReadMessages()],
+  ])("leaves a failed refresh's error up when there were no messages: %s", async (_, act) => {
+    const inbox = await mountInbox([]);
+    jest.spyOn(Courier.shared.client!.inbox, "getMessages").mockRejectedValueOnce(NETWORK_DOWN);
+    await inbox.refresh().catch(() => {});
+    expect(onScreen(inbox).state).toBe(NETWORK_DOWN.message);
+    jest.spyOn(Courier.shared.client!.inbox, "archiveRead").mockRejectedValue(NETWORK_DOWN);
+
+    await act();
+    expect(onScreen(inbox)).toMatchObject({ loading: false, state: NETWORK_DOWN.message });
+
+    // A refresh that works still replaces the error.
+    await inbox.refresh();
+    expect(onScreen(inbox).state).toBe("No Messages");
+  });
+
+  it("leaves the error state up when a message has arrived since", async () => {
+    const inbox = await mountFailedInbox();
+    (datastore as any).applyChange(() => datastore.addMessage(message("new")));
+
+    await datastore.readAllMessages();
+
+    expect(onScreen(inbox)).toMatchObject({ loading: false, state: NETWORK_DOWN.message });
+  });
+
   it("shows the skeleton, not the last user's error, once someone else signs in", async () => {
     const inbox = await mountFailedInbox();
 
