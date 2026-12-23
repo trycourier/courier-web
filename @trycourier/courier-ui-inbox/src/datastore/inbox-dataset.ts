@@ -481,7 +481,27 @@ export class CourierInboxDataset {
     return messages.length;
   }
 
-  private messageQualifiesForDataset(message: InboxMessage): boolean {
+  /** The messages loaded so far, without the copy {@link toInboxDataset} makes. */
+  get loadedMessages(): readonly InboxMessage[] {
+    return this._messages;
+  }
+
+  /** Whether this dataset can contain unread messages that aren't archived. */
+  get holdsUnreadMessages(): boolean {
+    return !this._filter.archived && this._filter.status !== 'read';
+  }
+
+  /** Whether every unread message in another dataset is in this one too, going by their filters. */
+  includesUnreadOf(other: CourierInboxDataset): boolean {
+    const { tags, from } = this._filter;
+    const { tags: otherTags, from: otherFrom } = other._filter;
+
+    const includesTags = !tags || !!otherTags?.every(tag => tags.includes(tag));
+    const includesDates = !from || (!!otherFrom && new Date(otherFrom).getTime() >= new Date(from).getTime());
+    return includesTags && includesDates;
+  }
+
+  messageQualifiesForDataset(message: InboxMessage): boolean {
     // Is the message archived state compatible with the dataset?
     if (message.archived && !this._filter.archived ||
       !message.archived && this._filter.archived) {

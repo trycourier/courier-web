@@ -722,15 +722,47 @@ export class CourierInboxDatastore {
   }
 
   /**
-   * Get the total unread count across all datasets.
+   * Get the number of unread messages across all datasets, not counting archived messages.
+   *
+   * A message in several datasets counts once. The one exception is a message that carries the
+   * tags of two tabs, neither of which includes the other: until it loads, only the server knows
+   * it's in both, so it counts in each.
    */
   public get totalUnreadCount(): number {
-    let unreadCount = 0;
-    for (let dataset of this._datasets.values()) {
-      unreadCount += dataset.totalUnreadCount;
+    const candidates = Array.from(this._datasets.values()).filter(dataset => dataset.holdsUnreadMessages);
+
+    // Leave out a dataset whose messages are all in another one ("Mentions" beside "All").
+    // Of two that include each other, the first stays.
+    const datasets = candidates.filter((dataset, index) =>
+      !candidates.some((other, otherIndex) =>
+        otherIndex !== index &&
+        other.includesUnreadOf(dataset) &&
+        (otherIndex < index || !dataset.includesUnreadOf(other))));
+
+    const counts = datasets.map(dataset => dataset.totalUnreadCount);
+    if (counts.length < 2) {
+      return counts[0] ?? 0;
     }
 
-    return unreadCount;
+    let total = counts.reduce((sum, count) => sum + count, 0);
+    const seenIds = new Set<string>();
+    for (const dataset of datasets) {
+      for (const message of dataset.loadedMessages) {
+        if (message.read || seenIds.has(message.messageId)) {
+          continue;
+        }
+        seenIds.add(message.messageId);
+        total += 1;
+        for (const other of datasets) {
+          if (other.messageQualifiesForDataset(message)) {
+            total -= 1;
+          }
+        }
+      }
+    }
+
+    // A tab whose count hasn't loaded yet reads zero, so the overlap can outweigh it.
+    return Math.max(total, ...counts);
   }
 
   private async fetchNextPageForDataset(props: { dataset: CourierInboxDataset }): Promise<InboxDataSet | null> {
