@@ -116,4 +116,30 @@ describe("Selecting a feed or tab", () => {
     expect(inbox.querySelector("courier-inbox-list courier-info-state")).toBeNull();
   });
 
+  it("doesn't let a slow failure override a newer load of the same tab", async () => {
+    const inbox = mountInbox();
+    let rejectFirstArchiveLoad: ((err: Error) => void) | undefined;
+    jest.spyOn(CourierInboxDatastore.shared, "load").mockImplementation((props) => {
+      if (props?.datasetIds?.includes("archived_messages") && !rejectFirstArchiveLoad) {
+        return new Promise<void>((_, reject) => { rejectFirstArchiveLoad = reject; });
+      }
+      return Promise.resolve();
+    });
+    Courier.shared.signIn({ userId: "user-1", jwt: "test-jwt" });
+    jest.spyOn(Courier.shared.client!.options.logger, "error").mockImplementation(() => {});
+    await settle();
+
+    // Switch away and back while the first archive load is still in flight. The
+    // second archive load succeeds, then the first one fails.
+    inbox.selectFeed("archive_feed");
+    inbox.selectFeed("inbox_feed");
+    inbox.selectFeed("archive_feed");
+    await settle();
+    rejectFirstArchiveLoad!(new Error("Network down"));
+    await settle();
+
+    expect(unhandled).toEqual([]);
+    expect(inbox.querySelector("courier-inbox-list courier-info-state")).toBeNull();
+  });
+
 });

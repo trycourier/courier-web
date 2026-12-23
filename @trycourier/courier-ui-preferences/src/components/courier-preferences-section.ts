@@ -6,8 +6,6 @@ import { THEME_SCOPE_ATTRIBUTE, acquireScopedStyle, getThemeScope, releaseScoped
 import { PreferencesSection } from "../types/preferences";
 import { CourierPreferencesTopic } from "./courier-preferences-topic";
 
-const STYLE_ID = 'courier-preferences-section';
-
 function getStyles(theme: CourierPreferencesTheme, scope: string): string {
   const host = scopedTag(CourierPreferencesSection.id, scope);
   const s = theme.section;
@@ -125,14 +123,14 @@ export class CourierPreferencesSection extends CourierBaseElement {
     this._releaseStyle();
     this._themeScope = getThemeScope(this._themeManager);
     this.setAttribute(THEME_SCOPE_ATTRIBUTE, this._themeScope);
-    this._styleEl = acquireScopedStyle(STYLE_ID, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
+    this._styleEl = acquireScopedStyle(CourierPreferencesSection.id, this._themeScope, getStyles(this._themeManager.getTheme(), this._themeScope));
     this._themeSubscription = this._themeManager.subscribe(() => this._refreshTheme());
     this._refreshTheme();
   }
 
   private _releaseStyle() {
     if (this._styleEl && this._themeScope) {
-      releaseScopedStyle(STYLE_ID, this._themeScope);
+      releaseScopedStyle(CourierPreferencesSection.id, this._themeScope);
     }
     this._styleEl = undefined;
   }
