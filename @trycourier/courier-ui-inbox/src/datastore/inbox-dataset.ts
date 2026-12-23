@@ -5,6 +5,10 @@ import { CourierGetInboxMessagesQueryFilter } from "@trycourier/courier-js";
 import { CourierInboxDataStoreListener } from "./datastore-listener";
 import { CourierInboxDatastore } from "./inbox-datastore";
 
+function messageIds(messages: InboxMessage[]): Set<string> {
+  return new Set(messages.map(message => message.messageId));
+}
+
 export class CourierInboxDataset {
   /** The unique ID for this dataset, provided by the consumer to later identify this set of messages. */
   private _id: string;
@@ -42,14 +46,17 @@ export class CourierInboxDataset {
   private _refresh?: Promise<void>;
 
   /**
-   * Incremented each time the first page is fetched. A next-page fetch that started
-   * before a reload continues the old list, so its page is dropped rather than appended.
+   * The messages that were here when some may have been missed, until a {@link refresh} catches
+   * up. Realtime messages that arrive after that say nothing about what's between the two.
    */
+  private _idsBeforeGap?: Set<string>;
+
+  /** Incremented each time the first page is fetched. */
   private _loadGeneration: number = 0;
 
   /**
    * The load whose response this dataset holds. Responses can arrive out of order, and one
-   * from an older load is dropped.
+   * from an older load is dropped. So is a next page that was requested for an earlier list.
    */
   private _appliedGeneration: number = 0;
 
@@ -320,6 +327,7 @@ export class CourierInboxDataset {
     this._hasNextPage = false;
     this._lastPaginationCursor = undefined;
     this._firstFetchComplete = false;
+    this._idsBeforeGap = undefined;
 
     this._datastoreListeners.forEach(listener => {
       listener.events.onDataSetChange?.(this.toInboxDataset());
@@ -354,7 +362,6 @@ export class CourierInboxDataset {
     }
 
     const generation = ++this._loadGeneration;
-    this._nextPageFetch = undefined;
 
     const fetchedDataset = await this.fetchMessages();
 
@@ -363,9 +370,14 @@ export class CourierInboxDataset {
       return;
     }
     this._appliedGeneration = generation;
+    this._nextPageFetch = undefined;
 
     // Unpack response and call listeners
     this._messages = [...fetchedDataset.messages];
+    if (this._idsBeforeGap) {
+      // This may have been fetched before the gap, so a refresh still has to close it.
+      this._idsBeforeGap = messageIds(this._messages);
+    }
     this.totalUnreadCount = fetchedDataset.unreadCount;
     this._hasNextPage = fetchedDataset.canPaginate;
     this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
@@ -378,14 +390,21 @@ export class CourierInboxDataset {
     });
   }
 
+  /** Note that messages may have been missed, so the ones here may not lead up to the next. */
+  markGap(): void {
+    this._idsBeforeGap ??= messageIds(this._messages);
+  }
+
   /**
    * Refetch the first page without losing the reader's place, to catch up after the realtime
    * connection was down. {@link loadDataset} starts the list over instead.
    *
-   * @returns the first page as it's now shown, or nothing if a newer load replaced this one
+   * @param canApply checked when the response arrives. If it's false, the response is dropped.
+   * @returns the first page, and the messages that should have been on it but weren't, or
+   *          undefined if the response was dropped or a newer load replaced it
    */
-  refresh(): Promise<InboxMessage[]> {
-    const refresh = this.refetchFirstPage();
+  refresh(canApply: () => boolean): Promise<{ firstPage: InboxMessage[], removed: InboxMessage[] } | undefined> {
+    const refresh = this.refetchFirstPage(canApply);
     const settled = refresh.then(() => { }, () => { });
     this._refresh = settled;
     void settled.then(() => {
@@ -396,61 +415,43 @@ export class CourierInboxDataset {
     return refresh;
   }
 
-  private async refetchFirstPage(): Promise<InboxMessage[]> {
+  private async refetchFirstPage(canApply: () => boolean) {
     const generation = ++this._loadGeneration;
-    this._nextPageFetch = undefined;
-    const before = new Map(this._messages.map(message => [message.messageId, message]));
 
-    const fetchedDataset = await this.fetchMessages();
+    const { messages: fetchedMessages, unreadCount, canPaginate, paginationCursor } = await this.fetchMessages();
 
     // As in loadDataset: a newer load has landed since, or the user has changed.
-    if (generation <= this._appliedGeneration) {
-      return [];
+    if (generation <= this._appliedGeneration || !canApply()) {
+      return undefined;
     }
     this._appliedGeneration = generation;
+    this._nextPageFetch = undefined;
 
-    const current = new Map(this._messages.map(message => [message.messageId, message]));
-    const fetchedIds = new Set(fetchedDataset.messages.map(message => message.messageId));
-    let unreadCount = fetchedDataset.unreadCount;
+    const previousMessages = this._messages;
+    const fetchedIds = messageIds(fetchedMessages);
 
-    // The reader can read or archive a message while the fetch is running, and the response may
-    // be from before that. A changed message is always a new object, so what they did wins.
-    const firstPage = fetchedDataset.messages.flatMap(fetched => {
-      const messageBefore = before.get(fetched.messageId);
-      const messageNow = current.get(fetched.messageId);
-      if (!messageBefore || messageBefore === messageNow) {
-        return [fetched];
-      }
-      if (!messageNow) {
-        unreadCount -= fetched.read ? 0 : 1;
-        return [];
-      }
-      unreadCount += this.calculateUnreadChange(fetched, messageNow);
-      return [messageNow];
+    // Opening a message doesn't hold up a refresh, so the response can be from before it.
+    const openedAt = new Map(previousMessages.map(({ messageId, opened }) => [messageId, opened]));
+    const firstPage = fetchedMessages.map(message => {
+      const opened = message.opened ?? openedAt.get(message.messageId);
+      return opened === message.opened ? message : { ...message, opened };
     });
 
     // Pages loaded beyond the first are still good if they continue the page just fetched.
     // With no overlap there may be a gap between the two, so the list starts over.
-    const lastFetchedIndex = this._messages.reduce(
-      (last, { messageId }, index) => fetchedIds.has(messageId) ? index : last, -1);
-    const olderMessages = fetchedDataset.canPaginate && lastFetchedIndex > -1
-      ? this._messages.slice(lastFetchedIndex + 1)
+    const idsBeforeGap = this._idsBeforeGap ?? messageIds(previousMessages);
+    const lastFetchedIndex = previousMessages.reduce(
+      (last, { messageId }, index) => fetchedIds.has(messageId) && idsBeforeGap.has(messageId) ? index : last, -1);
+    const olderMessages = canPaginate && lastFetchedIndex > -1
+      ? previousMessages.slice(lastFetchedIndex + 1).filter(({ messageId }) => !fetchedIds.has(messageId))
       : [];
 
-    // Messages that arrived in realtime during the fetch can be too new for its response.
-    const arrivedDuringFetch = this._messages.filter(({ messageId }) =>
-      !before.has(messageId) && !fetchedIds.has(messageId));
-    unreadCount += arrivedDuringFetch.filter(message => !message.read).length;
-
-    this._messages = [
-      ...arrivedDuringFetch.filter(message => !olderMessages.includes(message)),
-      ...firstPage,
-      ...olderMessages,
-    ];
+    this._messages = [...firstPage, ...olderMessages];
+    this._idsBeforeGap = undefined;
     this.totalUnreadCount = unreadCount;
     if (olderMessages.length === 0) {
-      this._hasNextPage = fetchedDataset.canPaginate;
-      this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
+      this._hasNextPage = canPaginate;
+      this._lastPaginationCursor = paginationCursor ?? undefined;
     }
 
     this._datastoreListeners.forEach(listener => {
@@ -459,12 +460,19 @@ export class CourierInboxDataset {
       listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
     });
 
-    return firstPage;
+    // A message older than the page may just be on a later one.
+    const oldestFetched = fetchedMessages[fetchedMessages.length - 1]?.created;
+    const currentIds = messageIds(this._messages);
+    const removed = previousMessages.filter(({ messageId, created }) =>
+      !currentIds.has(messageId) &&
+      (!canPaginate || (!!created && !!oldestFetched && created > oldestFetched)));
+
+    return { firstPage, removed };
   }
 
   async fetchNextPageOfMessages(): Promise<InboxDataSet | null> {
     // A refresh decides where the next page starts, so wait for one that's running.
-    if (this._refresh) {
+    while (this._refresh) {
       await this._refresh;
     }
 
@@ -476,7 +484,7 @@ export class CourierInboxDataset {
       return null;
     }
 
-    const pageFetch = this.fetchAndAppendNextPage(this._loadGeneration);
+    const pageFetch = this.fetchAndAppendNextPage(this._appliedGeneration);
     this._nextPageFetch = pageFetch;
     try {
       return await pageFetch;
@@ -491,7 +499,8 @@ export class CourierInboxDataset {
   private async fetchAndAppendNextPage(generation: number): Promise<InboxDataSet | null> {
     const fetchedDataset = await this.fetchMessages(this._lastPaginationCursor);
 
-    if (generation !== this._loadGeneration) {
+    // The list this page continues has been replaced.
+    if (generation !== this._appliedGeneration) {
       return null;
     }
 
@@ -546,12 +555,18 @@ export class CourierInboxDataset {
       filter: this.getFilter(),
     });
 
+    // GraphQL reports a failed query with a 200 and no data. That isn't an empty inbox.
+    if (!response.data?.messages) {
+      throw new Error('The server returned no messages data');
+    }
+
+    const { messages, unreadCount } = response.data;
     return {
       id: this._id,
-      messages: [...(response.data?.messages?.nodes ?? [])],
-      unreadCount: response.data?.unreadCount ?? 0,
-      canPaginate: response.data?.messages?.pageInfo?.hasNextPage ?? false,
-      paginationCursor: response.data?.messages?.pageInfo?.startCursor ?? null,
+      messages: [...(messages.nodes ?? [])],
+      unreadCount: unreadCount ?? 0,
+      canPaginate: messages.pageInfo?.hasNextPage ?? false,
+      paginationCursor: messages.pageInfo?.startCursor ?? null,
     }
   }
 

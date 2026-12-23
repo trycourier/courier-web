@@ -35,6 +35,9 @@ export class CourierInboxDatastore {
   private static readonly OPEN_BATCH_DELAY_MS = 100;
   private static readonly OPEN_BATCH_MAX_SIZE = 50;
 
+  /** How long after a change a response can still leave it out. The server indexes changes with a delay. */
+  private static readonly CHANGE_SETTLE_MS = 3_000;
+
   private static instance: CourierInboxDatastore;
 
   private _datasets: Map<string, CourierInboxDataset> = new Map();
@@ -52,6 +55,18 @@ export class CourierInboxDatastore {
    * given its ID and propagate those mutations to individual datasets.
    */
   private _globalMessages = new Map<string, InboxMessage>();
+
+  /** Reads, archives and the like that the server hasn't answered yet. */
+  private _pendingWrites = 0;
+
+  /** Incremented when a message arrives or changes, so a refetch can tell that one did. */
+  private _changeCount = 0;
+
+  /** When that last happened, by `performance.now()`. */
+  private _lastChangeAt = -Infinity;
+
+  /** Identifies the latest reconnect. Work for an earlier one, user or set of feeds stops. */
+  private _catchUpId = 0;
 
   /** Whose messages the datasets hold. See getSessionKey. */
   private _sessionKey?: string;
@@ -98,6 +113,8 @@ export class CourierInboxDatastore {
    * @param message - The message to add
    */
   public addMessage(message: InboxMessage) {
+    this.noteChange();
+
     // Add to global store
     this._globalMessages.set(message.messageId, message);
 
@@ -208,24 +225,88 @@ export class CourierInboxDatastore {
 
     this.resetIfUserChanged();
 
+    const catchUpId = ++this._catchUpId;
+    const loadedDatasets = Array.from(this._datasets.values()).filter(dataset => dataset.hasLoaded);
+    loadedDatasets.forEach(dataset => dataset.markGap());
+
     const logError = (error: unknown) => {
       client.options.logger?.error(`[${CourierInboxDatastore.TAG}] Failed to refresh after reconnecting:`, error);
     };
 
-    const loadedDatasets = Array.from(this._datasets.values()).filter(dataset => dataset.hasLoaded);
-    const unloadedIds = Array.from(this._datasets.keys()).filter(id => !this._datasets.get(id)?.hasLoaded);
-
     await Promise.all([
-      ...loadedDatasets.map(dataset => dataset.refresh()
-        .then(messages => {
-          // Overwrites, unlike a load: these can have been read or changed on another device.
-          for (const message of messages) {
-            this._globalMessages.set(message.messageId, message);
-          }
-        })
-        .catch(logError)),
-      this.loadUnreadCountsForTabs(unloadedIds).catch(logError),
+      ...loadedDatasets.map(dataset => this.catchUp(catchUpId,
+        isUnchanged => this.refreshDataset(dataset, isUnchanged)).catch(logError)),
+      this.catchUp(catchUpId, isUnchanged => {
+        const unloadedIds = Array.from(this._datasets.keys()).filter(id => !this._datasets.get(id)?.hasLoaded);
+        return this.fetchUnreadCounts(unloadedIds, isUnchanged);
+      }).catch(logError),
     ]);
+  }
+
+  /**
+   * Refetch until a response is known to include every change made here.
+   *
+   * A response only says what the server knew when it answered. If a message arrives or is read
+   * meanwhile, there's no telling whether the response and its unread count include that, so it's
+   * dropped and fetched again once things settle. The screen stays live while this waits.
+   */
+  private async catchUp(
+    catchUpId: number,
+    refetch: (isUnchanged: () => boolean) => Promise<void>,
+  ): Promise<void> {
+    while (true) {
+      await this.changesSettled();
+      if (catchUpId !== this._catchUpId) {
+        return;
+      }
+
+      const changeCount = this._changeCount;
+      const isUnchanged = () => catchUpId === this._catchUpId && changeCount === this._changeCount;
+      await refetch(isUnchanged);
+      if (isUnchanged()) {
+        return;
+      }
+    }
+  }
+
+  /** Resolves once the server has had time to apply every change made here. */
+  private async changesSettled(): Promise<void> {
+    while (true) {
+      const waitMs = this._pendingWrites > 0
+        ? CourierInboxDatastore.CHANGE_SETTLE_MS
+        : this._lastChangeAt + CourierInboxDatastore.CHANGE_SETTLE_MS - performance.now();
+      if (waitMs <= 0) {
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+  }
+
+  /** Note that a message arrived or changed. Opening one doesn't count, since a refetch keeps opens. */
+  private noteChange(): void {
+    this._changeCount += 1;
+    this._lastChangeAt = performance.now();
+  }
+
+  private async refreshDataset(dataset: CourierInboxDataset, isUnchanged: () => boolean): Promise<void> {
+    const refreshed = await dataset.refresh(isUnchanged);
+    if (!refreshed) {
+      return;
+    }
+
+    // Overwrites, unlike a load: these can have been read or changed on another device.
+    for (const message of refreshed.firstPage) {
+      this._globalMessages.set(message.messageId, message);
+    }
+
+    // Archived on another device, say. The copy here is out of date, and the next event for the
+    // message would bring it back.
+    for (const { messageId } of refreshed.removed) {
+      const isElsewhere = Array.from(this._datasets.values()).some(other => other.getMessage(messageId));
+      if (!isElsewhere) {
+        this._globalMessages.delete(messageId);
+      }
+    }
   }
 
   /**
@@ -234,6 +315,10 @@ export class CourierInboxDatastore {
    * @param tabIds - Array of tab IDs to load counts for
    */
   public async loadUnreadCountsForTabs(tabIds: string[]): Promise<void> {
+    return this.fetchUnreadCounts(tabIds, () => true);
+  }
+
+  private async fetchUnreadCounts(tabIds: string[], canApply: () => boolean): Promise<void> {
     const client = Courier.shared.client;
     if (!client) {
       return;
@@ -258,7 +343,7 @@ export class CourierInboxDatastore {
     const counts = await client.inbox.getUnreadCounts(filtersMap);
 
     // Another user's messages have started loading since. These counts aren't theirs.
-    if (this._sessionKey !== sessionKey) {
+    if (this._sessionKey !== sessionKey || !canApply()) {
       return;
     }
 
@@ -663,6 +748,7 @@ export class CourierInboxDatastore {
     this._sessionKey = sessionKey;
 
     if (userChanged) {
+      this._catchUpId += 1;
       // Opens still waiting to be sent are the previous user's, and the client no longer is.
       this._pendingOpenMessageIds.clear();
       this._globalMessages.clear();
@@ -782,6 +868,10 @@ export class CourierInboxDatastore {
 
   private handleMessageEvent(envelope: InboxMessageEventEnvelope) {
     const event = envelope.event;
+
+    if (event !== InboxMessageEvent.Opened) {
+      this.noteChange();
+    }
 
     // Handle new message
     if (event === InboxMessageEvent.NewMessage) {
@@ -915,6 +1005,7 @@ export class CourierInboxDatastore {
   }
 
   private clearDatasets() {
+    this._catchUpId += 1;
     for (const dataset of this._datasets.values()) {
       dataset.retire();
     }
@@ -993,6 +1084,8 @@ export class CourierInboxDatastore {
   ): Promise<T | void> {
     const snapshot = this.createDatastoreSnapshot();
     const sessionKey = this._sessionKey;
+    this._pendingWrites += 1;
+    this.noteChange();
 
     try {
       return await operation();
@@ -1005,6 +1098,9 @@ export class CourierInboxDatastore {
       }
 
       this.notifyError(error, sessionKey);
+    } finally {
+      this._pendingWrites -= 1;
+      this.noteChange();
     }
   }
 
