@@ -157,8 +157,9 @@ Inbox and toast let the integrator replace their main visible parts. The web com
 - Loading is a skeleton shaped like the content, never a spinner or a blank area.
 - Empty and error states are a title and one button. The inbox empty state says "No Messages" with Refresh. The inbox error state shows the error's own message with Retry. Preferences says "No preferences available" with Refresh, and shows the error's message (or "Unable to load preferences") with Retry. The theme can change the title and button text.
 - The inbox lifts its empty and error states a little above the middle of the list. The list starts below the header, so its exact middle looks low in the inbox as a whole. An inbox that sizes to its content doesn't lift them.
+- The inbox error state is only for a load that failed with no messages on screen. Messages already there stay when a reload, a read, an archive or a tracking request fails, because replacing them takes away more than the failure did.
 - In the inbox, the integrator can replace each state with a factory.
-- A failure the user caused or is waiting on is shown to them, not only logged.
+- A failure the user caused or is waiting on is shown to them, not only logged. A failed read or archive in the inbox shows by undoing itself: the message goes back to how it was. A failed tracking request isn't the user's, so it only goes to the log and the integrator's error listener.
 
 ### Toasts
 

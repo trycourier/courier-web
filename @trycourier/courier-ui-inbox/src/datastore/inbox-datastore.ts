@@ -23,6 +23,15 @@ interface DatastoreSnapshot {
 }
 
 /**
+ * A change to the datastore that can still be undone, or reapplied after undoing an earlier one.
+ */
+interface DatastoreChange {
+  apply: () => void;
+  /** The datastore before the change, for as long as the change can still be undone. */
+  snapshot?: DatastoreSnapshot;
+}
+
+/**
  * Shared datastore for Inbox components.
  *
  * CourierInboxDatastore is a singleton. Use `CourierInboxDatastore.shared`
@@ -51,6 +60,9 @@ export class CourierInboxDatastore {
    * given its ID and propagate those mutations to individual datasets.
    */
   private _globalMessages = new Map<string, InboxMessage>();
+
+  /** Changes made since the oldest one still waiting on its request, oldest first. */
+  private _changes: DatastoreChange[] = [];
 
   /** Whose messages the datasets hold. See getSessionKey. */
   private _sessionKey?: string;
@@ -110,6 +122,18 @@ export class CourierInboxDatastore {
     for (let dataset of this._datasets.values()) {
       dataset.updateWithMessageChange(beforeMessage, afterMessage);
     }
+  }
+
+  /** Change a message everywhere it appears. */
+  private changeMessage(messageId: string, change: Partial<Pick<InboxMessage, 'read' | 'archived' | 'opened'>>) {
+    const beforeMessage = this._globalMessages.get(messageId);
+    if (!beforeMessage) {
+      return;
+    }
+
+    const afterMessage = { ...copyMessage(beforeMessage), ...change };
+    this._globalMessages.set(messageId, afterMessage);
+    this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
   }
 
   /**
@@ -174,7 +198,7 @@ export class CourierInboxDatastore {
         this._removeMessageEventListener();
       }
 
-      this._removeMessageEventListener = socket.addMessageEventListener(event => this.handleMessageEvent(event));
+      this._removeMessageEventListener = socket.addMessageEventListener(event => this.applyChange(() => this.handleMessageEvent(event)));
 
       // If the socket is already connecting or open, return early
       if (socket.isConnecting || socket.isOpen) {
@@ -270,23 +294,15 @@ export class CourierInboxDatastore {
       return;
     }
 
-    const beforeMessage = this._globalMessages.get(message.messageId);
-    if (!beforeMessage) {
+    if (!this._globalMessages.has(message.messageId)) {
       return;
     }
 
-    await this.executeWithRollback(async () => {
-      // Mutate in global store
-      const afterMessage = copyMessage(beforeMessage);
-      afterMessage.read = CourierInboxDatastore.getISONow();
-      this._globalMessages.set(message.messageId, afterMessage);
-
-      // Update all datasets
-      this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
-
-      // Apply the read to the server
-      await Courier.shared.client?.inbox.read({ messageId: message.messageId });
-    });
+    const read = CourierInboxDatastore.getISONow();
+    await this.executeWithRollback(
+      () => this.changeMessage(message.messageId, { read }),
+      () => Courier.shared.client?.inbox.read({ messageId: message.messageId })
+    );
   }
 
   /**
@@ -299,23 +315,14 @@ export class CourierInboxDatastore {
       return;
     }
 
-    const beforeMessage = this._globalMessages.get(message.messageId);
-    if (!beforeMessage) {
+    if (!this._globalMessages.has(message.messageId)) {
       return;
     }
 
-    await this.executeWithRollback(async () => {
-      // Mutate in global store
-      const afterMessage = copyMessage(beforeMessage);
-      afterMessage.read = undefined;
-      this._globalMessages.set(message.messageId, afterMessage);
-
-      // Update all datasets
-      this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
-
-      // Apply the unread to the server
-      await Courier.shared.client?.inbox.unread({ messageId: message.messageId });
-    });
+    await this.executeWithRollback(
+      () => this.changeMessage(message.messageId, { read: undefined }),
+      () => Courier.shared.client?.inbox.unread({ messageId: message.messageId })
+    );
   }
 
   /**
@@ -338,10 +345,8 @@ export class CourierInboxDatastore {
     }
 
     // Optimistic update
-    const afterMessage = copyMessage(beforeMessage);
-    afterMessage.opened = CourierInboxDatastore.getISONow();
-    this._globalMessages.set(message.messageId, afterMessage);
-    this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
+    const opened = CourierInboxDatastore.getISONow();
+    this.applyChange(() => this.changeMessage(message.messageId, { opened }));
 
     // Queue for batched server call
     this._pendingOpenMessageIds.add(message.messageId);
@@ -397,23 +402,14 @@ export class CourierInboxDatastore {
       return;
     }
 
-    const beforeMessage = this._globalMessages.get(message.messageId);
-    if (!beforeMessage) {
+    if (!this._globalMessages.has(message.messageId)) {
       return;
     }
 
-    await this.executeWithRollback(async () => {
-      // Mutate in global store
-      const afterMessage = copyMessage(beforeMessage);
-      afterMessage.archived = undefined;
-      this._globalMessages.set(message.messageId, afterMessage);
-
-      // Update all datasets
-      this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
-
-      // Apply the unarchive to the server
-      await Courier.shared.client?.inbox.unarchive({ messageId: message.messageId });
-    });
+    await this.executeWithRollback(
+      () => this.changeMessage(message.messageId, { archived: undefined }),
+      () => Courier.shared.client?.inbox.unarchive({ messageId: message.messageId })
+    );
   }
 
   /**
@@ -426,23 +422,15 @@ export class CourierInboxDatastore {
       return;
     }
 
-    const beforeMessage = this._globalMessages.get(message.messageId);
-    if (!beforeMessage) {
+    if (!this._globalMessages.has(message.messageId)) {
       return;
     }
 
-    await this.executeWithRollback(async () => {
-      // Mutate in global store
-      const afterMessage = copyMessage(beforeMessage);
-      afterMessage.archived = CourierInboxDatastore.getISONow();
-      this._globalMessages.set(message.messageId, afterMessage);
-
-      // Update all datasets
-      this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
-
-      // Apply the archive to the server
-      await Courier.shared.client?.inbox.archive({ messageId: message.messageId });
-    });
+    const archived = CourierInboxDatastore.getISONow();
+    await this.executeWithRollback(
+      () => this.changeMessage(message.messageId, { archived }),
+      () => Courier.shared.client?.inbox.archive({ messageId: message.messageId })
+    );
   }
 
   /**
@@ -504,9 +492,9 @@ export class CourierInboxDatastore {
    * Archive all messages for the specified dataset.
    */
   public async archiveAllMessages(): Promise<void> {
-    await this.executeWithRollback(async () => {
-      const archiveDate = CourierInboxDatastore.getISONow();
+    const archiveDate = CourierInboxDatastore.getISONow();
 
+    await this.executeWithRollback(() => {
       // Mutate every known message that isn't already archived, taken from the
       // datasets as well as the global store — see collectMessagesForBulkUpdate.
       for (const beforeMessage of this.collectMessagesForBulkUpdate(message => !message.archived)) {
@@ -524,19 +512,16 @@ export class CourierInboxDatastore {
           dataset.setUnreadCount(0);
         }
       }
-
-      // Apply the archive to the server
-      await Courier.shared.client?.inbox.archiveAll();
-    });
+    }, () => Courier.shared.client?.inbox.archiveAll());
   }
 
   /**
    * Mark all messages read across all datasets.
    */
   public async readAllMessages(): Promise<void> {
-    await this.executeWithRollback(async () => {
-      const readDate = CourierInboxDatastore.getISONow();
+    const readDate = CourierInboxDatastore.getISONow();
 
+    await this.executeWithRollback(() => {
       // Mutate every known message that isn't already read, taken from the
       // datasets as well as the global store — see collectMessagesForBulkUpdate.
       for (const beforeMessage of this.collectMessagesForBulkUpdate(message => !message.read)) {
@@ -552,19 +537,16 @@ export class CourierInboxDatastore {
       for (const dataset of this._datasets.values()) {
         dataset.setUnreadCount(0);
       }
-
-      // Apply the read to the server
-      await Courier.shared.client?.inbox.readAll();
-    });
+    }, () => Courier.shared.client?.inbox.readAll());
   }
 
   /**
    * Archive all read messages for the specified dataset.
    */
   public async archiveReadMessages(): Promise<void> {
-    await this.executeWithRollback(async () => {
-      const archiveDate = CourierInboxDatastore.getISONow();
+    const archiveDate = CourierInboxDatastore.getISONow();
 
+    await this.executeWithRollback(() => {
       // Mutate every known read message that isn't already archived, taken from
       // the datasets as well as the global store — see collectMessagesForBulkUpdate.
       for (const beforeMessage of this.collectMessagesForBulkUpdate(message => !!message.read && !message.archived)) {
@@ -573,10 +555,7 @@ export class CourierInboxDatastore {
         this._globalMessages.set(beforeMessage.messageId, afterMessage);
         this.updateDatasetsWithMessageChange(beforeMessage, afterMessage);
       }
-
-      // Apply the archive to the server
-      await Courier.shared.client?.inbox.archiveRead();
-    });
+    }, () => Courier.shared.client?.inbox.archiveRead());
   }
 
   /**
@@ -628,6 +607,7 @@ export class CourierInboxDatastore {
       // Opens still waiting to be sent are the previous user's, and the client no longer is.
       this._pendingOpenMessageIds.clear();
       this._globalMessages.clear();
+      this._changes = [];
       for (const dataset of this._datasets.values()) {
         dataset.reset();
       }
@@ -882,6 +862,7 @@ export class CourierInboxDatastore {
     }
     this._datasets.clear();
     this._globalMessages.clear();
+    this._changes = [];
   }
 
   private static getISONow(): string {
@@ -941,8 +922,7 @@ export class CourierInboxDatastore {
   }
 
   /**
-   * Execute an operation with automatic rollback on failure.
-   * Snapshots all datasets before the operation and restores them if the operation throws.
+   * Make a change right away, then send its request, and undo the change if that fails.
    *
    * Note: Errors are caught and logged, but not re-thrown to match the behavior
    * for backwards compatibility with the legacy (inbox/archive) datastore implementation.
@@ -950,29 +930,66 @@ export class CourierInboxDatastore {
    * Note: This method exists at the datastore level (rather than dataset) to handle
    * errors from API calls.
    */
-  private async executeWithRollback<T>(
-    operation: () => Promise<T>
-  ): Promise<T | void> {
-    const snapshot = this.createDatastoreSnapshot();
+  private async executeWithRollback(
+    apply: () => void,
+    request: () => Promise<unknown> | undefined
+  ): Promise<void> {
     const sessionKey = this._sessionKey;
+    const change: DatastoreChange = { apply, snapshot: this.createDatastoreSnapshot() };
+    this._changes.push(change);
 
     try {
-      return await operation();
+      apply();
+      await request();
     } catch (error) {
       Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error during operation:`, error);
 
-      // If another user's messages have started loading since, the snapshot isn't theirs.
-      if (this._sessionKey === sessionKey) {
-        this.restoreDatastoreSnapshot(snapshot);
-      }
-
+      this.undoChange(change);
       this.notifyError(error, sessionKey);
+    }
+
+    change.snapshot = undefined;
+    while (this._changes.length > 0 && !this._changes[0].snapshot) {
+      this._changes.shift();
+    }
+  }
+
+  /**
+   * Make a change that won't be undone itself. While an earlier one still can be, keep this
+   * one to reapply after that.
+   */
+  private applyChange(apply: () => void): void {
+    if (this._changes.length > 0) {
+      this._changes.push({ apply });
+    }
+    apply();
+  }
+
+  /**
+   * Go back to before a change, then reapply the ones made since. They can overlap, as when
+   * the reader archives several messages in a row, and a snapshot covers every message.
+   */
+  private undoChange(change: DatastoreChange): void {
+    const index = this._changes.indexOf(change);
+
+    // The datasets have been replaced or reset since, so there's nothing left to undo.
+    if (index === -1 || !change.snapshot) return;
+
+    const [, ...laterChanges] = this._changes.splice(index);
+    this.restoreDatastoreSnapshot(change.snapshot);
+
+    for (const later of laterChanges) {
+      if (later.snapshot) {
+        later.snapshot = this.createDatastoreSnapshot();
+      }
+      this._changes.push(later);
+      later.apply();
     }
   }
 
   /**
    * Tell listeners that a request failed, unless another user's messages have started
-   * loading since it was made. A listener shows the error in place of the list.
+   * loading since it was made.
    */
   private notifyError(error: unknown, sessionKey: string | undefined): void {
     if (this._sessionKey !== sessionKey) return;
