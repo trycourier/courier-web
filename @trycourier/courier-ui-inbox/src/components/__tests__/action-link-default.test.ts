@@ -68,6 +68,9 @@ describe("clicking an action", () => {
     "data:text/html,<script>alert(1)</script>",
     "http://",
     "",
+    " \n",
+    "#",
+    " # ",
     undefined,
   ])("ignores %p", (href) => {
     clickAction(mount(new CourierInbox(), { content: "Nope", href }));

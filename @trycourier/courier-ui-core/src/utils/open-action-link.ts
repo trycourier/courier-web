@@ -8,13 +8,16 @@
  * @internal
  */
 export function openActionLink(href?: string): void {
-  if (!href) {
+  // A blank link, such as a template variable with no value, and the placeholder "#" both resolve
+  // to the page the reader is already on.
+  const link = href?.trim();
+  if (!link || link === '#') {
     return;
   }
 
   let url: URL;
   try {
-    url = new URL(href, document.baseURI);
+    url = new URL(link, document.baseURI);
   } catch {
     return;
   }
