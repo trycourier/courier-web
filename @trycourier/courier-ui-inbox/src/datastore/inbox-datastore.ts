@@ -4,6 +4,7 @@ import { CourierInboxDatasetFilter, CourierInboxFeed, InboxDataSet } from "../ty
 import { CourierInboxDataset } from "./inbox-dataset";
 import { CourierInboxDataStoreListener } from "./datastore-listener";
 import { copyInboxDataSet, copyMessage } from "../utils/utils";
+import { getSessionKey } from "../utils/session-key";
 
 /**
  * Snapshot of a single dataset's state for rollback purposes
@@ -50,6 +51,9 @@ export class CourierInboxDatastore {
    * given its ID and propagate those mutations to individual datasets.
    */
   private _globalMessages = new Map<string, InboxMessage>();
+
+  /** Whose messages the datasets hold. See getSessionKey. */
+  private _sessionKey?: string;
 
   /** Access CourierInboxDatastore through {@link CourierInboxDatastore.shared} */
   private constructor() { }
@@ -210,7 +214,15 @@ export class CourierInboxDatastore {
       return;
     }
 
+    this.resetIfUserChanged();
+    const sessionKey = this._sessionKey;
+
     const counts = await client.inbox.getUnreadCounts(filtersMap);
+
+    // Another user's messages have started loading since. These counts aren't theirs.
+    if (this._sessionKey !== sessionKey) {
+      return;
+    }
 
     // Update datasets with the fetched counts
     for (const [tabId, count] of Object.entries(counts)) {
@@ -360,6 +372,8 @@ export class CourierInboxDatastore {
       chunks.push(messageIds.slice(i, i + maxSize));
     }
 
+    const sessionKey = this._sessionKey;
+
     try {
       await Promise.all(
         chunks.map(chunk => Courier.shared.client?.inbox.batchOpen(chunk))
@@ -369,9 +383,7 @@ export class CourierInboxDatastore {
         `[${CourierInboxDatastore.TAG}] Error batch opening messages:`, error
       );
 
-      this._listeners.forEach(listener => {
-        listener.events.onError?.(error as Error);
-      });
+      this.notifyError(error, sessionKey);
     }
   }
 
@@ -440,6 +452,8 @@ export class CourierInboxDatastore {
   public async clickMessage({ message }: { message: InboxMessage }): Promise<void> {
     // Clicking a message does not mutate it locally, but we still want error handling
     if (message.trackingIds?.clickTrackingId) {
+      const sessionKey = this._sessionKey;
+
       try {
         await Courier.shared.client?.inbox.click({
           messageId: message.messageId,
@@ -450,9 +464,7 @@ export class CourierInboxDatastore {
         Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error clicking message:`, error);
 
         // Notify listeners of error
-        this._listeners.forEach(listener => {
-          listener.events.onError?.(error as Error);
-        });
+        this.notifyError(error, sessionKey);
 
         // Do NOT re-throw - swallow the error
       }
@@ -475,14 +487,14 @@ export class CourierInboxDatastore {
       return;
     }
 
+    const sessionKey = this._sessionKey;
+
     try {
       await Courier.shared.client?.inbox.click({ messageId, trackingId });
     } catch (error) {
       Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error clicking message action:`, error);
 
-      this._listeners.forEach(listener => {
-        listener.events.onError?.(error as Error);
-      });
+      this.notifyError(error, sessionKey);
 
       // Do NOT re-throw - swallow the error
     }
@@ -583,6 +595,8 @@ export class CourierInboxDatastore {
       throw new Error('[Datastore] User is not signed in');
     }
 
+    this.resetIfUserChanged();
+
     const canUseCache = props?.canUseCache ?? true;
 
     if (props?.datasetIds) {
@@ -599,6 +613,25 @@ export class CourierInboxDatastore {
       canUseCache,
       datasets: Array.from(this._datasets.values()),
     });
+  }
+
+  /**
+   * Drop what was loaded for a previous user, so a load that fails can't leave their
+   * messages in a dataset. Renewing the same user's token keeps everything.
+   */
+  private resetIfUserChanged(): void {
+    const sessionKey = getSessionKey();
+    const userChanged = this._sessionKey !== undefined && this._sessionKey !== sessionKey;
+    this._sessionKey = sessionKey;
+
+    if (userChanged) {
+      // Opens still waiting to be sent are the previous user's, and the client no longer is.
+      this._pendingOpenMessageIds.clear();
+      this._globalMessages.clear();
+      for (const dataset of this._datasets.values()) {
+        dataset.reset();
+      }
+    }
   }
 
   private async loadDatasets(props: { canUseCache: boolean, datasets: CourierInboxDataset[] }): Promise<void> {
@@ -664,6 +697,16 @@ export class CourierInboxDatastore {
    */
   public getDatasetById(datasetId: string): InboxDataSet | undefined {
     return this._datasets.get(datasetId)?.toInboxDataset();
+  }
+
+  /**
+   * Whether a dataset's messages have loaded for the signed-in user. Until then, an empty
+   * dataset means "still loading" rather than "no messages".
+   * @param datasetId - The dataset ID to check
+   * @internal
+   */
+  public hasLoadedDataset(datasetId: string): boolean {
+    return this._datasets.get(datasetId)?.hasLoaded ?? false;
   }
 
   /**
@@ -834,6 +877,9 @@ export class CourierInboxDatastore {
   }
 
   private clearDatasets() {
+    for (const dataset of this._datasets.values()) {
+      dataset.retire();
+    }
     this._datasets.clear();
     this._globalMessages.clear();
   }
@@ -908,18 +954,32 @@ export class CourierInboxDatastore {
     operation: () => Promise<T>
   ): Promise<T | void> {
     const snapshot = this.createDatastoreSnapshot();
+    const sessionKey = this._sessionKey;
 
     try {
       return await operation();
     } catch (error) {
       Courier.shared.client?.options.logger?.error(`[${CourierInboxDatastore.TAG}] Error during operation:`, error);
 
-      this.restoreDatastoreSnapshot(snapshot);
+      // If another user's messages have started loading since, the snapshot isn't theirs.
+      if (this._sessionKey === sessionKey) {
+        this.restoreDatastoreSnapshot(snapshot);
+      }
 
-      this._listeners.forEach(listener => {
-        listener.events.onError?.(error as Error);
-      });
+      this.notifyError(error, sessionKey);
     }
+  }
+
+  /**
+   * Tell listeners that a request failed, unless another user's messages have started
+   * loading since it was made. A listener shows the error in place of the list.
+   */
+  private notifyError(error: unknown, sessionKey: string | undefined): void {
+    if (this._sessionKey !== sessionKey) return;
+
+    this._listeners.forEach(listener => {
+      listener.events.onError?.(error as Error);
+    });
   }
 
   /**

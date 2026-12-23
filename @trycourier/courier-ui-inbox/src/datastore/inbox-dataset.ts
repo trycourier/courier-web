@@ -44,6 +44,12 @@ export class CourierInboxDataset {
    */
   private _loadGeneration: number = 0;
 
+  /**
+   * The load whose response this dataset holds. Responses can arrive out of order, and one
+   * from an older load is dropped.
+   */
+  private _appliedGeneration: number = 0;
+
   private readonly _filter: CourierInboxDatasetFilter;
   private readonly _datastoreListeners: CourierInboxDataStoreListener[] = [];
 
@@ -294,6 +300,40 @@ export class CourierInboxDataset {
     return this._messages.find(message => message.messageId === messageId);
   }
 
+  /**
+   * Forget everything loaded, because the signed-in user changed. Responses still on their
+   * way belong to the previous user and are dropped when they arrive.
+   */
+  reset(): void {
+    this._appliedGeneration = ++this._loadGeneration;
+    this._nextPageFetch = undefined;
+    this._messages = [];
+    this.totalUnreadCount = 0;
+    this._hasNextPage = false;
+    this._lastPaginationCursor = undefined;
+    this._firstFetchComplete = false;
+
+    this._datastoreListeners.forEach(listener => {
+      listener.events.onDataSetChange?.(this.toInboxDataset());
+      listener.events.onUnreadCountChange?.(this.totalUnreadCount, this._id);
+      listener.events.onTotalUnreadCountChange?.(CourierInboxDatastore.shared.totalUnreadCount);
+    });
+  }
+
+  /**
+   * Take this dataset out of use, because another has replaced it. A response still on its way
+   * is dropped, and nothing more is reported to the listeners, which now follow the new one.
+   */
+  retire(): void {
+    this._datastoreListeners.length = 0;
+    this.reset();
+  }
+
+  /** False until the first page has loaded, and again after a reset. */
+  get hasLoaded(): boolean {
+    return this._firstFetchComplete;
+  }
+
   async loadDataset(canUseCache: boolean): Promise<void> {
     // Returned cached data if it's requested and available
     if (canUseCache && this._firstFetchComplete) {
@@ -305,10 +345,16 @@ export class CourierInboxDataset {
       return;
     }
 
-    this._loadGeneration++;
+    const generation = ++this._loadGeneration;
     this._nextPageFetch = undefined;
 
     const fetchedDataset = await this.fetchMessages();
+
+    // A newer load has landed since, or the user has changed (see reset).
+    if (generation <= this._appliedGeneration) {
+      return;
+    }
+    this._appliedGeneration = generation;
 
     // Unpack response and call listeners
     this._messages = [...fetchedDataset.messages];

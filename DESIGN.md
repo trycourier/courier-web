@@ -156,6 +156,7 @@ Inbox and toast let the integrator replace their main visible parts. The web com
 - The inbox list and preferences show exactly one state, checked in this order: error, loading, empty, then content. Preferences keeps sections already on screen while a background reload runs.
 - Loading is a skeleton shaped like the content, never a spinner or a blank area.
 - Empty and error states are a title and one button. The inbox empty state says "No Messages" with Refresh. The inbox error state shows the error's own message with Retry. Preferences says "No preferences available" with Refresh, and shows the error's message (or "Unable to load preferences") with Retry. The theme can change the title and button text.
+- The inbox lifts its empty and error states a little above the middle of the list. The list starts below the header, so its exact middle looks low in the inbox as a whole. An inbox that sizes to its content doesn't lift them.
 - In the inbox, the integrator can replace each state with a factory.
 - A failure the user caused or is waiting on is shown to them, not only logged.
 
@@ -188,7 +189,6 @@ The code on `main` doesn't follow every rule above yet. Don't copy these pattern
 
 **States and modes**
 
-- The inbox error state isn't restyled when the theme or mode changes. The refresh updates the empty state twice instead of updating the error state.
 - The preferences error state is a hand-built button rather than `courier-info-state`, and it has a hover but no pressed state.
 - The preferences empty-state button hard-codes `mode: 'system'`, so its variant defaults follow the OS instead of the component's mode.
 - The preferences theme's `title` font isn't applied. The header title is styled inline at 20px, weight 600.

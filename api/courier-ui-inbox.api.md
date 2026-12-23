@@ -220,6 +220,8 @@ export class CourierInboxDatastore {
     }): Promise<InboxDataSet | null>;
     getDatasetById(datasetId: string): InboxDataSet | undefined;
     getDatasets(): Record<string, InboxDataSet>;
+    // @internal
+    hasLoadedDataset(datasetId: string): boolean;
     listenForUpdates(): Promise<void>;
     load(props?: {
         canUseCache: boolean;
