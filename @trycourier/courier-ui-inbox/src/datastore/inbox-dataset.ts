@@ -505,7 +505,13 @@ export class CourierInboxDataset {
     }
 
     // Unpack response and call listeners
-    this._messages = [...this._messages, ...fetchedDataset.messages];
+    // A message on this page can be listed already, if it changed before the page was loaded.
+    const fetchedIds = messageIds(fetchedDataset.messages);
+    const listed = new Map(this._messages.map(message => [message.messageId, message]));
+    this._messages = [
+      ...this._messages.filter(({ messageId }) => !fetchedIds.has(messageId)),
+      ...fetchedDataset.messages.map(message => listed.get(message.messageId) ?? message),
+    ];
     this._hasNextPage = fetchedDataset.canPaginate;
     this._lastPaginationCursor = fetchedDataset.paginationCursor ?? undefined;
     this._firstFetchComplete = true;

@@ -913,6 +913,24 @@ describe("CourierInboxDatastore", () => {
       expect(datastore.getDatasetById('inbox')!.unreadCount).toBe(1);
     });
 
+    it("should show a message once when it changed before its page was loaded", async () => {
+      const at = (day: string) => ({ ...getMessage(), created: `2026-01-${day}T00:00:00Z` });
+      const [newest, newer, old] = [at("03"), at("02"), at("01")];
+      const { datastore, reconnect, receive } = await loadInbox(page([old]));
+
+      // More than a page was missed, so the list starts over without the old message.
+      mockGetMessages.mockResolvedValueOnce(page([newest], { unreadCount: 3, nextCursor: 'after-newest' }));
+      await reconnect();
+      receive({ event: 'read', messageId: old.messageId });
+      mockGetMessages.mockResolvedValueOnce(page([newer, old], { unreadCount: 2 }));
+      await datastore.fetchNextPageOfMessages({ datasetId: 'inbox' });
+
+      const inbox = datastore.getDatasetById('inbox')!;
+      expect(inboxIds()).toEqual([newest, newer, old].map(message => message.messageId));
+      expect(inbox.messages[2].read).toBeDefined();
+      expect(inbox.unreadCount).toBe(2);
+    });
+
     it("should stop catching up for a list that has been replaced", async () => {
       const first = getMessage();
       const { datastore, reconnect, receive } = await loadInbox(page([first]));
