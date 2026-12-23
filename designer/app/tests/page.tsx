@@ -15,8 +15,15 @@ import {
   type TestApiEnvironment,
   type TestsSharedFieldValues,
 } from '@/components/CourierTestsTab';
-import { getPresetApiUrls } from '@/app/lib/api-urls';
+import { type CourierApiUrls } from '@trycourier/courier-react';
+import { getApiEnvironmentStatus, getPresetApiUrls } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
+import { EnvironmentUnavailable } from '@/components/EnvironmentUnavailable';
+import {
+  useSessionApiKey,
+  writeSessionApiKey,
+  type ApiKeyScope,
+} from '@/app/lib/api-key-session';
 import {
   ArrowLeft as ArrowLeftBase,
   Loader2 as Loader2Base,
@@ -37,6 +44,35 @@ const X = XBase as React.ComponentType<any>;
 
 /** Matches inbox-demo left panel initial width; not resizable on this page. */
 const TESTS_LEFT_PANEL_WIDTH_PX = 400;
+
+/** The form fields that name a custom environment's hosts. */
+const CUSTOM_URL_FIELDS: ReadonlyArray<keyof TestsSharedFieldValues> = [
+  'courierRest',
+  'courierGraphql',
+  'inboxGraphql',
+  'inboxWebSocket',
+];
+
+/** The URLs the form selects. A custom environment uses production's for any it leaves empty. */
+function getFormApiUrls(env: TestApiEnvironment, form: TestsSharedFieldValues): CourierApiUrls {
+  if (env !== 'custom') return getPresetApiUrls(env);
+  const defaults = getPresetApiUrls('production');
+  return {
+    courier: {
+      rest: form.courierRest.trim() || defaults.courier.rest,
+      graphql: form.courierGraphql.trim() || defaults.courier.graphql,
+    },
+    inbox: {
+      graphql: form.inboxGraphql.trim() || defaults.inbox.graphql,
+      webSocket: form.inboxWebSocket.trim() || defaults.inbox.webSocket,
+    },
+  };
+}
+
+/** The environment an API key saved on this page belongs to. */
+function apiKeyScope(env: TestApiEnvironment, form: TestsSharedFieldValues): ApiKeyScope {
+  return { env, apiUrls: getFormApiUrls(env, form) };
+}
 
 function SessionFormBootstrap({
   authUserId,
@@ -289,7 +325,7 @@ function TestsPageContent() {
 
   // Load internal environment URLs (staging/dev/…) from the config endpoint so
   // getPresetApiUrls resolves them; they're not stored in this public repo.
-  useApiEnvironments();
+  const environmentsLoaded = useApiEnvironments();
 
   const initialParsedRef = useRef<ReturnType<typeof parseTestsPageQuery> | null>(null);
   if (initialParsedRef.current === null) {
@@ -303,11 +339,26 @@ function TestsPageContent() {
   const [controlsReady, setControlsReady] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
   const [testEnv, setTestEnv] = useState<TestApiEnvironment>(() => initialParsedRef.current!.env);
-  const [sessionForm, setSessionForm] = useState<TestsSharedFieldValues>(() => initialParsedRef.current!.form);
-  const [sessionCommitted, setSessionCommitted] = useState<TestsSharedFieldValues>(() => ({
-    ...initialParsedRef.current!.form,
-  }));
+  const [sessionFields, setSessionForm] = useState<TestsSharedFieldValues>(() => initialParsedRef.current!.form);
+  const [committedFields, setSessionCommitted] = useState<TestsSharedFieldValues>(() => initialParsedRef.current!.form);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // The API key is kept in sessionStorage, never the URL, and only applies to the environment
+  // it was saved for. So it is always read for the environment in use, not kept in the fields
+  // above. This content renders only on the client (useSearchParams bails out of
+  // prerendering), so the first JWT request already carries the override.
+  const committedKeyScope = apiKeyScope(testEnv, committedFields);
+  const committedKey = useSessionApiKey(committedKeyScope) ?? '';
+  const sessionCommitted = useMemo(() => ({ ...committedFields, apiKey: committedKey }), [committedFields, committedKey]);
+
+  // The form can name a custom host that isn't saved yet, so its key field follows that host.
+  // The draft is what the user typed and hasn't saved; null shows the saved key.
+  const formKey = useSessionApiKey(apiKeyScope(testEnv, sessionFields)) ?? '';
+  const [apiKeyDraft, setApiKeyDraft] = useState<string | null>(null);
+  const sessionForm = useMemo(
+    () => ({ ...sessionFields, apiKey: apiKeyDraft ?? formKey }),
+    [sessionFields, apiKeyDraft, formKey],
+  );
 
   useEffect(() => {
     const urlCanon = canonicalTestsQueryString(searchParams);
@@ -323,6 +374,7 @@ function TestsPageContent() {
 
     const parsed = parseTestsPageQuery(searchParams);
     setSessionForm(parsed.form);
+    setApiKeyDraft(null);
     setTestEnv(parsed.env);
     setSessionCommitted(parsed.form);
     lastWrittenQueryRef.current = urlCanon;
@@ -343,9 +395,9 @@ function TestsPageContent() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [sessionForm, testEnv, pathname, router, searchParams]);
 
-  const handleRunControlsReady = useCallback((controls: { runAllTests: () => Promise<void> }) => {
-    runAllRef.current = controls.runAllTests;
-    setControlsReady(true);
+  const handleRunControlsReady = useCallback((controls: { runAllTests: () => Promise<void> } | null) => {
+    runAllRef.current = controls?.runAllTests ?? null;
+    setControlsReady(controls !== null);
   }, []);
 
   const handleRegisterApplyShared = useCallback((fn: (values: TestsSharedFieldValues) => void) => {
@@ -357,38 +409,45 @@ function TestsPageContent() {
   }, []);
 
   const handleSaveSession = useCallback(() => {
-    setSessionCommitted({ ...sessionForm });
+    setSessionCommitted(sessionForm);
+    writeSessionApiKey(sessionForm.apiKey, apiKeyScope(testEnv, sessionForm));
+    setApiKeyDraft(null);
     applySharedRef.current?.(sessionForm);
     setIsMobileMenuOpen(false);
-  }, [sessionForm]);
+  }, [sessionForm, testEnv]);
 
   const updateSessionField = useCallback(<K extends keyof TestsSharedFieldValues>(key: K, value: TestsSharedFieldValues[K]) => {
+    if (key === 'apiKey') {
+      setApiKeyDraft(value === formKey ? null : (value as string));
+      return;
+    }
+    // A different custom host has its own key. Keep one the user typed, but not an emptied field.
+    if (CUSTOM_URL_FIELDS.includes(key)) setApiKeyDraft((draft) => draft?.trim() ? draft : null);
     setSessionForm((prev) => ({ ...prev, [key]: value }));
+  }, [formKey]);
+
+  const handleTestEnvChange = useCallback((nextEnv: TestApiEnvironment) => {
+    setTestEnv(nextEnv);
+    setApiKeyDraft((draft) => draft?.trim() ? draft : null);
   }, []);
 
-  const committedApiUrls = useMemo(() => {
-    if (testEnv === 'custom') {
-      const defaults = getPresetApiUrls('production');
-      return {
-        courier: {
-          rest: sessionCommitted.courierRest.trim() || defaults.courier.rest,
-          graphql: sessionCommitted.courierGraphql.trim() || defaults.courier.graphql,
-        },
-        inbox: {
-          graphql: sessionCommitted.inboxGraphql.trim() || defaults.inbox.graphql,
-          webSocket: sessionCommitted.inboxWebSocket.trim() || defaults.inbox.webSocket,
-        },
-      };
-    }
-    return getPresetApiUrls(testEnv);
-  }, [testEnv, sessionCommitted.courierRest, sessionCommitted.courierGraphql, sessionCommitted.inboxGraphql, sessionCommitted.inboxWebSocket]);
+  const committedApiUrls = useMemo(
+    () => getFormApiUrls(testEnv, committedFields),
+    // environmentsLoaded: internal URLs resolve to production until the config arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [testEnv, environmentsLoaded, committedFields],
+  );
+
+  // Don't sign in to production with an internal environment's key while its URLs load,
+  // or when they turn out not to be available.
+  const environmentStatus = getApiEnvironmentStatus(testEnv, environmentsLoaded);
 
   const sessionFieldsProps: TestsSessionFieldsProps = {
     sessionForm,
     updateSessionField,
     onSaveSession: handleSaveSession,
     testEnv,
-    onTestEnvChange: setTestEnv,
+    onTestEnvChange: handleTestEnvChange,
   };
 
   return (
@@ -461,7 +520,7 @@ function TestsPageContent() {
           <Button
             variant="outline"
             size="sm"
-            disabled={!controlsReady || batchRunning}
+            disabled={environmentStatus !== 'ready' || !controlsReady || batchRunning}
             onClick={handleRunAll}
             className="shrink-0 gap-1.5"
           >
@@ -476,10 +535,17 @@ function TestsPageContent() {
         </div>
       </header>
 
+      {environmentStatus === 'loading' ? (
+        <div className="flex flex-1 items-center justify-center text-muted-foreground">Loading environment…</div>
+      ) : environmentStatus === 'unavailable' ? (
+        <EnvironmentUnavailable environment={testEnv} onUseProduction={() => handleTestEnvChange('production')} />
+      ) : (
       <CourierAuth
         userIdStorageKey={COURIER_TESTS_USER_ID_STORAGE_KEY}
         apiUrls={committedApiUrls}
         apiKey={sessionCommitted.apiKey.trim() || undefined}
+        onClearApiKey={() => writeSessionApiKey(undefined, committedKeyScope)}
+        onUseProduction={testEnv === 'production' ? undefined : () => handleTestEnvChange('production')}
         overrideUserId={sessionCommitted.userId.trim() || undefined}
       >
         {({ userId }) => (
@@ -503,6 +569,7 @@ function TestsPageContent() {
                   authUserId={userId}
                   sharedFieldValues={sessionCommitted}
                   apiEnvironment={testEnv}
+                  apiUrls={committedApiUrls}
                   onRunControlsReady={handleRunControlsReady}
                   onBatchRunningChange={setBatchRunning}
                   onRegisterApplySharedDefaults={handleRegisterApplyShared}
@@ -512,6 +579,7 @@ function TestsPageContent() {
           </div>
         )}
       </CourierAuth>
+      )}
     </div>
   );
 }
