@@ -23,6 +23,7 @@ export class CourierInboxHeader extends CourierFactoryElement {
   private _feeds: CourierInboxFeed[] = [];
   private _currentFeedId?: string;
   private _actions: CourierInboxHeaderAction[] = CourierInbox.defaultActions();
+  private _actionsDisabled = false;
 
   // Components
   private _feedButton?: CourierInboxFeedButton;
@@ -243,6 +244,7 @@ export class CourierInboxHeader extends CourierFactoryElement {
     this.refreshActionMenuButton();
     this._actionMenuButton.addEventListener('click', (event: Event) => {
       event.stopPropagation();
+      if (this._actionsDisabled) return;
       this._actionMenu?.toggleMenu();
       this._feedMenu?.closeMenu();
     });
@@ -295,6 +297,7 @@ export class CourierInboxHeader extends CourierFactoryElement {
     this._actionMenuButton?.updateBackgroundColor(buttonConfig?.backgroundColor ?? 'transparent');
     this._actionMenuButton?.updateHoverBackgroundColor(buttonConfig?.hoverBackgroundColor ?? CourierColors.black[500_10]);
     this._actionMenuButton?.updateActiveBackgroundColor(buttonConfig?.activeBackgroundColor ?? CourierColors.black[500_20]);
+    this._actionMenuButton?.setDisabled(this._actionsDisabled);
   }
 
   private updateFeedButtonInteraction() {
@@ -349,6 +352,18 @@ export class CourierInboxHeader extends CourierFactoryElement {
     }
     if (this._actionMenu) {
       this._actionMenu.style.display = this._actions.length > 0 ? '' : 'none';
+    }
+  }
+
+  /**
+   * Keep the action menu button visible but stop it from opening the menu. The actions
+   * change the signed-in user's messages, so a preview must not be able to run them.
+   */
+  public setActionsDisabled(disabled: boolean) {
+    this._actionsDisabled = disabled;
+    this._actionMenuButton?.setDisabled(disabled);
+    if (disabled) {
+      this._actionMenu?.closeMenu();
     }
   }
 

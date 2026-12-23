@@ -320,6 +320,7 @@ export class CourierIconButton extends CourierBaseElement {
     constructor(svg?: string, color?: string, backgroundColor?: string, hoverBackgroundColor?: string, activeBackgroundColor?: string, borderRadius?: string, height?: string, width?: string, iconSize?: string);
     // (undocumented)
     static get id(): string;
+    setDisabled(disabled: boolean): void;
     // (undocumented)
     updateActiveBackgroundColor(color: string): void;
     // (undocumented)
