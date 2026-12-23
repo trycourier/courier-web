@@ -625,6 +625,8 @@ export class CourierInboxDatastore {
     this._sessionKey = sessionKey;
 
     if (userChanged) {
+      // Opens still waiting to be sent are the previous user's, and the client no longer is.
+      this._pendingOpenMessageIds.clear();
       this._globalMessages.clear();
       for (const dataset of this._datasets.values()) {
         dataset.reset();
@@ -695,6 +697,16 @@ export class CourierInboxDatastore {
    */
   public getDatasetById(datasetId: string): InboxDataSet | undefined {
     return this._datasets.get(datasetId)?.toInboxDataset();
+  }
+
+  /**
+   * Whether a dataset's messages have loaded for the signed-in user. Until then, an empty
+   * dataset means "still loading" rather than "no messages".
+   * @param datasetId - The dataset ID to check
+   * @internal
+   */
+  public hasLoadedDataset(datasetId: string): boolean {
+    return this._datasets.get(datasetId)?.hasLoaded ?? false;
   }
 
   /**
@@ -865,6 +877,9 @@ export class CourierInboxDatastore {
   }
 
   private clearDatasets() {
+    for (const dataset of this._datasets.values()) {
+      dataset.retire();
+    }
     this._datasets.clear();
     this._globalMessages.clear();
   }

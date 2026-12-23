@@ -156,6 +156,14 @@ export class CourierInboxList extends CourierBaseElement {
         height: 100%;
       }
 
+      /* The list starts below the header, so its exact middle looks low in the inbox as a whole.
+         Lift the error and empty states toward the inbox's middle. A percentage of an auto
+         height is ignored, so an inbox that sizes to its content stays as it is. */
+      ${CourierInboxList.id} courier-info-state .container {
+        position: relative;
+        top: -7%;
+      }
+
       /* Webkit scrollbar styling - show thumb, hide track background, overlay above content */
       ${CourierInboxList.id}::-webkit-scrollbar {
         width: ${scrollbar?.width ?? '8px'};

@@ -5,7 +5,6 @@ import { CourierBaseElement, CourierComponentThemeMode, injectGlobalStyle, regis
 import { CourierInboxFeed, CourierInboxTab, InboxDataSet } from "../types/inbox-data-set";
 import { CourierInboxDataStoreListener } from "../datastore/datastore-listener";
 import { CourierInboxDatastore } from "../datastore/inbox-datastore";
-import { getSessionKey } from "../utils/session-key";
 import { CourierInboxHeaderFactoryProps, CourierInboxHeaderFeed, CourierInboxListItemActionFactoryProps, CourierInboxListItemFactoryProps, CourierInboxPaginationItemFactoryProps, CourierInboxStateEmptyFactoryProps, CourierInboxStateErrorFactoryProps, CourierInboxStateLoadingFactoryProps } from "../types/factories";
 import { CourierInboxTheme, defaultLightTheme } from "../types/courier-inbox-theme";
 import { CourierInboxThemeManager } from "../types/courier-inbox-theme-manager";
@@ -153,9 +152,6 @@ export class CourierInbox extends CourierBaseElement {
   private _isPreview = false;
   private _previewDataSet?: InboxDataSet;
 
-  /** Whose messages were last loaded. See getSessionKey. */
-  private _sessionKey?: string;
-
   // Header
   private _header?: CourierInboxHeader;
   private _headerFactory: ((props: CourierInboxHeaderFactoryProps | undefined | null) => HTMLElement) | undefined | null = undefined;
@@ -281,7 +277,12 @@ export class CourierInbox extends CourierBaseElement {
       // render every message past the first page twice.
       onDataSetChange: (dataset: InboxDataSet) => {
         if (this._currentTabId === dataset.id) {
-          this._list?.setDataSet(dataset);
+          // Loading for a new user empties the dataset first. Show the skeleton, not "No messages".
+          if (CourierInboxDatastore.shared.hasLoadedDataset(dataset.id)) {
+            this._list?.setDataSet(dataset);
+          } else {
+            this._list?.setLoading(true);
+          }
           this.updateHeader();
         }
       },
@@ -601,10 +602,11 @@ export class CourierInbox extends CourierBaseElement {
     const loadId = ++this._tabLoadId;
     this.reloadListForTab().catch((err) => {
       // Loading the tab can fail (e.g. network). Show the list's error state instead
-      // of leaving the skeleton up, unless the user has moved on to another tab or a
-      // newer load (switching away and back) has replaced this one.
+      // of leaving the skeleton up, unless the user has moved on to another tab, a newer
+      // load (switching away and back) has replaced this one, or an overlapping reload
+      // has already put this tab's messages on screen.
       Courier.shared.client?.options.logger?.error?.('Inbox failed to load tab', err);
-      if (loadId === this._tabLoadId && this._currentTabId === tabId) {
+      if (loadId === this._tabLoadId && this._currentTabId === tabId && !this._list?.isShowingMessages) {
         this._list?.setError(err instanceof Error ? err : new Error(String(err)));
       }
     });
@@ -798,12 +800,8 @@ export class CourierInbox extends CourierBaseElement {
    * since, and there are no messages to keep (say, after the host renewed the user's token).
    */
   private reloadDatasets(): Promise<void>[] {
-    const sessionKey = getSessionKey();
-    const userChanged = this._sessionKey !== undefined && this._sessionKey !== sessionKey;
-    this._sessionKey = sessionKey;
-
     const loadId = ++this._tabLoadId;
-    const loads = Object.keys(CourierInboxDatastore.shared.getDatasets()).map(async (tabId) => {
+    return Object.keys(CourierInboxDatastore.shared.getDatasets()).map(async (tabId) => {
       try {
         await CourierInboxDatastore.shared.load({ canUseCache: false, datasetIds: [tabId] });
       } catch (err) {
@@ -813,13 +811,6 @@ export class CourierInbox extends CourierBaseElement {
         throw err;
       }
     });
-
-    // Loading for a new user emptied the datasets. Show the skeleton, not "No messages".
-    if (userChanged) {
-      this._list?.setLoading(true);
-    }
-
-    return loads;
   }
 
   /**

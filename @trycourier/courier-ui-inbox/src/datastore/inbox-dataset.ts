@@ -320,6 +320,20 @@ export class CourierInboxDataset {
     });
   }
 
+  /**
+   * Take this dataset out of use, because another has replaced it. A response still on its way
+   * is dropped, and nothing more is reported to the listeners, which now follow the new one.
+   */
+  retire(): void {
+    this._datastoreListeners.length = 0;
+    this.reset();
+  }
+
+  /** False until the first page has loaded, and again after a reset. */
+  get hasLoaded(): boolean {
+    return this._firstFetchComplete;
+  }
+
   async loadDataset(canUseCache: boolean): Promise<void> {
     // Returned cached data if it's requested and available
     if (canUseCache && this._firstFetchComplete) {

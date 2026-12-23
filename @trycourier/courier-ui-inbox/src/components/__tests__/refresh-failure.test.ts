@@ -352,6 +352,89 @@ describe("A reload that overlaps something else", () => {
     expect(shown(inbox)).toContain("bob-inbox");
   });
 
+  it.each([
+    ["after the next user signs in", true],
+    ["before the next user signs in", false],
+  ])("shows the skeleton in a new inbox mounted %s", async (_, signInFirst) => {
+    signInAs("ann");
+    const annInbox = await mountInbox();
+    await answerAll();
+    annInbox.remove();
+    Courier.shared.signOut();
+
+    if (signInFirst) signInAs("bob");
+    const inbox = await mountInbox();
+    if (!signInFirst) signInAs("bob");
+    await settle();
+
+    expect(skeleton(inbox)).not.toBeNull();
+    expect(shown(inbox)).not.toContain("No Messages");
+
+    await answerAll();
+    expect(shown(inbox)).toContain("bob-inbox");
+  });
+
+  it("still says there are no messages once the next user's empty inbox has loaded", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    await answerAll();
+
+    signInAs("bob");
+    loads.splice(0).forEach(load => load.resolve([]));
+    await settle();
+
+    expect(skeleton(inbox)).toBeNull();
+    expect(shown(inbox)).toContain("No Messages");
+  });
+
+  it("drops the previous user's response when new feeds were set while it was loading", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    const annLoads = loads.splice(0);
+    inbox.setFeeds(defaultFeeds());
+    await answerAll();
+
+    signInAs("bob");
+    await answerAll();
+    annLoads.forEach(load => load.resolve(["ann-late"]));
+    await settle();
+
+    expect(shown(inbox)).toContain("bob-inbox");
+    expect(shown(inbox)).not.toContain("ann");
+  });
+
+  it("keeps a tab's messages when a duplicate request for them fails", async () => {
+    signInAs("ann");
+    const inbox = await mountInbox();
+    const [reload] = loads.filter(load => load.archived);
+
+    // Opening the archive before the first reload has answered requests it a second time.
+    inbox.selectFeed("archive_feed");
+    const duplicate = loads.filter(load => load.archived)[1];
+    reload.resolve(["ann-archived"]);
+    await settle();
+    duplicate.reject();
+    await settle();
+
+    expect(errorState(inbox)).toBeNull();
+    expect(shown(inbox)).toContain("ann-archived");
+  });
+
+  it("doesn't send the previous user's queued opens as the next user", async () => {
+    signInAs("ann");
+    const inboxClient = Object.getPrototypeOf(Courier.shared.client!.inbox);
+    const batchOpen = jest.spyOn(inboxClient, "batchOpen").mockResolvedValue(undefined);
+    await mountInbox();
+    await answerAll();
+    const [message] = CourierInboxDatastore.shared.getDatasetById("all_messages")!.messages;
+
+    CourierInboxDatastore.shared.openMessage({ message });
+    signInAs("bob");
+    await settle(200);
+
+    expect(batchOpen).not.toHaveBeenCalled();
+  });
+
   it("reloads datasets the host registered besides the inbox's own tabs", async () => {
     signInAs("ann");
     const inbox = await mountInbox();
