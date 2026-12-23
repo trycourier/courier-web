@@ -175,6 +175,7 @@ Inbox and toast let the integrator replace their main visible parts. The web com
 The error footer is a bar fixed to the bottom of the inbox or preferences. It is for failures that have no place of their own on screen.
 
 - It has an icon, one short sentence in plain words, Retry when trying again could work, and a dismiss button.
+- It lines up with the list above it. The visible edge of its icon sits on the list's left text edge, and the visible edge of the X sits on the list's right edge: 20px in the inbox (message titles and timestamps), 24px in preferences. Measure to the drawn shape, not to the button around it. In the inbox the sentence starts at 48px, the same as the title in the header, and the bar is as tall as the header (57px with its border).
 - It takes its space from the bottom of the scrolling area. Nothing above it moves, and it never covers a message.
 - One shows at a time, and the newest failure replaces the last. It stays until Retry works, the user dismisses it, a later action succeeds or the user signs out. It has no timer, so there is always time to read it.
 - It is announced politely to screen readers (`role="status"`) and doesn't take focus.
