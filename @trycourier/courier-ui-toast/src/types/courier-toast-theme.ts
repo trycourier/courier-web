@@ -1,4 +1,4 @@
-import { CourierColors, CourierIconSVGs, SystemThemeMode, CourierFontTheme, CourierIconTheme, COURIER_DEFAULT_PRIMARY_COLOR } from "@trycourier/courier-ui-core";
+import { CourierColors, CourierIconSVGs, SystemThemeMode, CourierFontTheme, CourierIconTheme } from "@trycourier/courier-ui-core";
 
 // Re-export common types from core for convenience
 

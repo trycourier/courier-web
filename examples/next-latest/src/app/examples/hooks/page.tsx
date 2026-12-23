@@ -1,72 +1,83 @@
-'use client'
+'use client';
 
-import { useEffect, useState } from 'react'
-import { useCourier, type InboxMessage, type CourierUserPreferencesTopic, defaultFeeds } from '@trycourier/courier-react'
+import { useEffect, useState } from 'react';
+import {
+  defaultFeeds,
+  useCourier,
+  type CourierUserPreferencesTopic,
+} from '@trycourier/courier-react';
 
+// A topic the user hasn't changed reports UNKNOWN. Show its default instead, the
+// same way the preferences component does.
+const statusLabels: Record<string, string> = { OPTED_IN: 'on', OPTED_OUT: 'off', REQUIRED: 'required' };
+const statusLabel = (topic: CourierUserPreferencesTopic) =>
+  statusLabels[topic.status === 'UNKNOWN' ? topic.defaultStatus : topic.status] ?? 'not set';
+
+// Your own UI on top of Courier's data: no inbox or preferences component.
 export default function Hooks() {
-
   const { auth, inbox, preferences } = useCourier();
   const [topics, setTopics] = useState<CourierUserPreferencesTopic[]>([]);
+  const [preferencesError, setPreferencesError] = useState<string>();
 
+  // Wait for sign-in, then load once.
   useEffect(() => {
-
-    // Authenticate the user
-    auth.signIn({
-      userId: process.env.NEXT_PUBLIC_USER_ID!,
-      jwt: process.env.NEXT_PUBLIC_JWT!,
-      showLogs: false,
-    });
-
-    // Load the inbox
-    loadInbox();
-
-    // Load preferences
-    loadPreferences();
-
-  }, []);
-
-  async function loadInbox() {
+    if (!auth.userId) return;
 
     inbox.registerFeeds(defaultFeeds());
+    inbox.listenForUpdates().then(() => inbox.load());
 
-    // Set up socket listener for real-time updates
-    await inbox.listenForUpdates();
+    preferences
+      .getUserPreferences()
+      .then(result => setTopics(result.items))
+      .catch((error: Error) => setPreferencesError(error.message));
+    // Load once per signed-in user. inbox and preferences are new objects on every update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.userId]);
 
-    // Load the initial inbox data
-    await inbox.load();
-
-    // Fetch the next page of messages if possible
-    await fetchNextPageOfMessages();
-  }
-
-  async function fetchNextPageOfMessages() {
-    const nextPage = await inbox.fetchNextPageOfMessages({ datasetId: 'all_messages' });
-    if (nextPage && nextPage.canPaginate) {
-      await fetchNextPageOfMessages();
-    }
-  }
-
-  async function loadPreferences() {
-    const prefs = await preferences.getUserPreferences();
-    setTopics(prefs.items);
-  }
+  const messages = inbox.feeds['all_messages'];
 
   return (
-    <div>
-      <div style={{ padding: '24px' }}>Total Unread Count: {inbox.totalUnreadCount}</div>
-      <ul>
-        {inbox.feeds['all_messages']?.messages.map((message: InboxMessage) => (
-          <li key={message.messageId} style={{ backgroundColor: `${message.read ? 'transparent' : 'red'}` }}>{message.title}</li>
-        ))}
-      </ul>
-      <h3>User Preferences</h3>
-      <ul>
-        {topics.map(topic => (
-          <li key={topic.topicId}>{topic.topicName} — {topic.status}</li>
-        ))}
-      </ul>
+    <div style={{ display: 'grid', gap: 24, maxWidth: 560, fontSize: 14 }}>
+      <section>
+        <h2 style={{ fontSize: 16 }}>Messages · {inbox.totalUnreadCount ?? 0} unread</h2>
+        {inbox.error && <p style={{ color: '#dc2626' }}>{inbox.error.message}</p>}
+        <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+          {messages?.messages.map(message => (
+            <li
+              key={message.messageId}
+              style={{ padding: '10px 0', borderBottom: '1px solid rgb(127 127 127 / 0.15)', fontWeight: message.read ? 400 : 600 }}
+            >
+              {message.title}
+              {!message.read && (
+                <button type="button" onClick={() => inbox.readMessage(message)} style={{ marginLeft: 12 }}>
+                  Mark read
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {messages?.canPaginate && (
+          <button
+            type="button"
+            onClick={() => inbox.fetchNextPageOfMessages({ datasetId: 'all_messages' })}
+            style={{ marginTop: 12 }}
+          >
+            Load more
+          </button>
+        )}
+      </section>
+
+      <section>
+        <h2 style={{ fontSize: 16 }}>Preferences</h2>
+        {preferencesError && <p style={{ color: '#dc2626' }}>{preferencesError}</p>}
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {topics.map(topic => (
+            <li key={topic.topicId}>
+              {topic.topicName}: {statusLabel(topic)}
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
-
 }
-

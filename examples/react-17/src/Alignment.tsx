@@ -1,29 +1,17 @@
-import { useEffect } from 'react'
-import { CourierInboxPopupMenu, useCourier } from '@trycourier/courier-react-17'
+import { CourierInboxPopupMenu } from '@trycourier/courier-react-17';
 
-export default function App() {
-
-  const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-      showLogs: false,
-    });
-  }, []);
-
+export default function Alignment() {
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '100px' }}>
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '24px 0 480px' }}>
       <CourierInboxPopupMenu
-        popupAlignment="top-right" // 'top-right' | 'top-left' | 'top-center' | 'bottom-right' | 'bottom-left' | 'bottom-center' | 'center-right' | 'center-left' | 'center-center'
+        // top-, center-, or bottom- followed by left, center, or right
+        popupAlignment="top-right"
         popupWidth="340px"
         popupHeight="400px"
+        // Offsets from the button
         top="44px"
         right="44px"
       />
     </div>
   );
-
 }
-

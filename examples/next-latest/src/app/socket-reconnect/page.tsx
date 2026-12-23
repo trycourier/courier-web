@@ -1,41 +1,29 @@
-'use client'
+'use client';
 
 import { useEffect, useState } from 'react';
-import { useCourier, CourierInbox, CourierInboxListItemFactoryProps } from '@trycourier/courier-react';
+import { CourierInbox, useCourier } from '@trycourier/courier-react';
+import { signInProps } from '@/courier';
 
-export default function Home() {
-  const SIGN_IN_COUNT = 3;
-  const SIGN_IN_DELAY_MS = 0;
+const SIGN_IN_COUNT = 3;
 
-  const courier = useCourier();
+// SDK regression check, not an example. Signing in again with the same props for the
+// same user should do nothing: the socket stays open, messages aren't fetched again,
+// and the inbox doesn't reload.
+export default function SocketReconnect() {
+  const { shared } = useCourier();
   const [signInCount, setSignInCount] = useState(0);
 
-  // Regression check: call signIn several times with identical props for the same user.
-  // The repeated calls should be no-ops:
-  //   1. The Inbox socket connection stays open.
-  //   2. Inbox messages are not refreshed from the server.
-  //   3. The UI does not reload.
   useEffect(() => {
-    if (signInCount < SIGN_IN_COUNT) {
-      courier.shared.signIn({
-        userId: process.env.NEXT_PUBLIC_USER_ID!,
-        jwt: process.env.NEXT_PUBLIC_JWT!,
-      });
-
-      setTimeout(() => {
-        setSignInCount(c => c + 1);
-      }, SIGN_IN_DELAY_MS);
-    }
-  }, [signInCount]);
+    if (!signInProps || signInCount >= SIGN_IN_COUNT) return;
+    shared.signIn(signInProps);
+    const timer = setTimeout(() => setSignInCount(count => count + 1), 0);
+    return () => clearTimeout(timer);
+  }, [shared, signInCount]);
 
   return (
-    <div>
-      <div>Sign In Count: {signInCount}</div>
-      <CourierInbox
-        onMessageClick={({ message, index }: CourierInboxListItemFactoryProps) => {
-          console.log(message);
-        }}
-      />
+    <div className="home">
+      <p>Repeated sign-ins: {signInCount}</p>
+      <CourierInbox height="70vh" />
     </div>
   );
 }

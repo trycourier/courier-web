@@ -6,6 +6,8 @@ Embed a customizable in-app notification center in your web app using Web Compon
 
 > **Using React, Vue, or Angular?** [`@trycourier/courier-react`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-react), [`@trycourier/courier-vue`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-vue), and [`@trycourier/courier-angular`](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-angular) wrap these elements in native components.
 
+> **Want to see it working?** The [Web Components example app](https://github.com/trycourier/courier-web/tree/main/examples/web-js) has plain HTML pages for the main inbox and popup menu features, each linking to its source.
+
 > **Building with an AI coding agent?** Connect [Courier's MCP server and skills](https://www.courier.com/docs/get-started/build-with-ai) so your agent writes current Courier code.
 
 ## Installation

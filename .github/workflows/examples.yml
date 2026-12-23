@@ -1,0 +1,45 @@
+name: Examples
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  push:
+    branches:
+      - 'main'
+
+jobs:
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'yarn'
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+      - name: Build packages
+        run: yarn build-packages:ci
+      - name: Build, type-check, and lint every example
+        run: yarn check-examples
+        env:
+          LOG_DIR: ${{ runner.temp }}/check-examples
+      - name: Test the designer app
+        run: yarn workspace designer run test
+      # Lint isn't run here yet: designer has existing lint errors to clear first.
+      - name: Build the designer app
+        run: yarn workspace designer run build
+      - name: Install Playwright Chromium
+        run: yarn playwright install --with-deps chromium
+      - name: Smoke-test every example page
+        run: yarn test:examples
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: examples-logs
+          path: |
+            ${{ runner.temp }}/check-examples
+            tests/examples/test-results
+          if-no-files-found: ignore

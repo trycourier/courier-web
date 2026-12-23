@@ -50,6 +50,10 @@ export abstract class CourierThemeManager<TTheme> {
     this.setDarkTheme(this.getDefaultDarkTheme());
 
     // Set up system theme listener
+    this.listenForSystemTheme();
+  }
+
+  private listenForSystemTheme() {
     this._systemThemeCleanup = addSystemThemeModeListener((mode: SystemThemeMode) => {
       this._systemMode = mode;
       this.updateTheme();
@@ -61,7 +65,7 @@ export abstract class CourierThemeManager<TTheme> {
    */
   public setLightTheme(theme: TTheme) {
     this._lightTheme = theme;
-    if (this._systemMode === 'light') {
+    if (this.resolvedMode === 'light') {
       this.updateTheme();
     }
   }
@@ -71,7 +75,7 @@ export abstract class CourierThemeManager<TTheme> {
    */
   public setDarkTheme(theme: TTheme) {
     this._darkTheme = theme;
-    if (this._systemMode === 'dark') {
+    if (this.resolvedMode === 'dark') {
       this.updateTheme();
     }
   }
@@ -81,6 +85,13 @@ export abstract class CourierThemeManager<TTheme> {
    */
   public get currentSystemTheme(): SystemThemeMode {
     return this._systemMode;
+  }
+
+  /**
+   * The mode in effect: the mode set with setMode, or the system mode when that is 'system'.
+   */
+  protected get resolvedMode(): SystemThemeMode {
+    return this._userMode === 'system' ? this._systemMode : this._userMode;
   }
 
   /**
@@ -94,8 +105,7 @@ export abstract class CourierThemeManager<TTheme> {
    * Update the theme based on current mode
    */
   protected updateTheme() {
-    // Use the user mode or fallback to the system mode
-    const mode = this._userMode === 'system' ? this._systemMode : this._userMode;
+    const mode = this.resolvedMode;
 
     // Get the theme
     const theme = mode === 'light' ? this._lightTheme : this._darkTheme;
@@ -139,6 +149,16 @@ export abstract class CourierThemeManager<TTheme> {
    * @returns - Object with unsubscribe method to stop listening
    */
   public subscribe(callback: (theme: TTheme) => void): CourierThemeSubscription<TTheme> {
+
+    // An element calls cleanup() when it's removed and subscribes again if it's put back
+    // (moved in the DOM, reparented by a framework). Follow the system theme again, starting
+    // from whatever it switched to in the meantime.
+    if (!this._systemThemeCleanup) {
+      this._systemMode = getSystemThemeMode();
+      this.updateTheme();
+      this.listenForSystemTheme();
+    }
+
     const controller = new AbortController();
     this._target.addEventListener(this.THEME_CHANGE_EVENT, ((e: Event) => {
       callback((e as CustomEvent<{ theme: TTheme }>).detail.theme);
@@ -160,11 +180,12 @@ export abstract class CourierThemeManager<TTheme> {
   }
 
   /**
-   * Clean up event listeners
+   * Clean up event listeners. The next subscribe() follows the system theme again.
    */
   public cleanup() {
     if (this._systemThemeCleanup) {
       this._systemThemeCleanup();
+      this._systemThemeCleanup = undefined;
     }
     this._subscriptions.forEach(subscription => subscription.unsubscribe());
     this._subscriptions = [];

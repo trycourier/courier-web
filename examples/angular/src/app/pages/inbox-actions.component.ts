@@ -1,9 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import {
   CourierInboxComponent,
-  CourierService,
-  type CourierInboxListItemFactoryProps,
   type CourierInboxListItemActionFactoryProps,
+  type CourierInboxListItemFactoryProps,
 } from '@trycourier/courier-angular';
 
 @Component({
@@ -11,36 +10,31 @@ import {
   standalone: true,
   imports: [CourierInboxComponent],
   template: `
+    <p
+      role="status"
+      style="margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: rgb(127 127 127 / 0.12); font-size: 14px"
+    >
+      {{ lastEvent }}
+    </p>
     <courier-inbox
-      (messageClick)="handleMessageClick($event)"
-      (messageActionClick)="handleMessageActionClick($event)"
-      (messageLongPress)="handleMessageLongPress($event)"
-    ></courier-inbox>
+      (messageClick)="onMessageClick($event)"
+      (messageActionClick)="onMessageActionClick($event)"
+      (messageLongPress)="onMessageLongPress($event)"
+    />
   `,
 })
-export class InboxActionsComponent implements OnInit {
-  constructor(private courier: CourierService) {}
+export class InboxActionsComponent {
+  lastEvent = 'Click, long-press, or use an action on a message.';
 
-  ngOnInit(): void {
-    this.courier.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
+  onMessageClick({ message, index }: CourierInboxListItemFactoryProps): void {
+    this.lastEvent = `Clicked message ${index + 1}: "${message.title}"`;
   }
 
-  handleMessageClick({ message, index }: CourierInboxListItemFactoryProps): void {
-    alert('Message clicked at index ' + index + ':\n' + JSON.stringify(message, null, 2));
+  onMessageActionClick({ message, action }: CourierInboxListItemActionFactoryProps): void {
+    this.lastEvent = `Clicked "${action.content}" on "${message.title}"`;
   }
 
-  handleMessageActionClick({ message, action, index }: CourierInboxListItemActionFactoryProps): void {
-    alert(
-      'Message action clicked at index ' + index + ':\n' +
-      'Action: ' + JSON.stringify(action, null, 2) + '\n' +
-      'Message: ' + JSON.stringify(message, null, 2)
-    );
-  }
-
-  handleMessageLongPress({ message, index }: CourierInboxListItemFactoryProps): void {
-    alert('Message long pressed at index ' + index + ':\n' + JSON.stringify(message, null, 2));
+  onMessageLongPress({ message }: CourierInboxListItemFactoryProps): void {
+    this.lastEvent = `Long-pressed "${message.title}"`;
   }
 }

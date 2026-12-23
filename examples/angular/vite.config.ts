@@ -57,6 +57,10 @@ export default defineConfig({
     }
   },
   resolve: {
+    // The SDK's dist and this app each have their own copy of Angular installed.
+    // Two copies of @angular/core break dependency injection (NG0203), so always
+    // load this app's copy.
+    dedupe: ['@angular/core', '@angular/common', '@angular/router', '@angular/platform-browser', 'rxjs'],
     alias: {
       '@trycourier/courier-angular': courierAngularDist,
       '@trycourier/courier-ui-inbox': path.resolve(__dirname, '../../@trycourier/courier-ui-inbox/src'),

@@ -1,86 +1,80 @@
-# React + TypeScript + Vite
+# Courier React 17 example
 
-An example app using React 17 and [`@trycourier/courier-react-17`](../../@trycourier/courier-react-17/).
+Every component in [`@trycourier/courier-react-17`](../../@trycourier/courier-react-17/) (inbox, popup menu, toast, and preferences) in one React 17 Vite app, built from this repo's SDK source. It has the same pages as the [React 19 example](../react-latest/). Each page shows one feature and links to its source file.
 
-## Development
+Starting your own React 17 app? Install `@trycourier/courier-react-17` from npm. On React 18 or later, use `@trycourier/courier-react` instead. The [React quickstart](https://github.com/trycourier/courier-react-quickstart) shows the server-side token setup.
 
-From the `courier-web` project root:
+Docs: [React SDK reference](https://www.courier.com/docs/sdk-libraries/courier-react-web) · [Add an inbox](https://www.courier.com/docs/in-app/add-an-inbox) · [Add toasts](https://www.courier.com/docs/in-app/add-toasts) · [Add a preference center](https://www.courier.com/docs/in-app/add-a-preference-center) · [All examples](../README.md)
 
-1. Install dependencies
+## Run it
 
-    ```sh
-    yarn install
-    ```
+From the repo root, install dependencies and build the SDK packages:
 
-2. Create an `.env` file in this directory (`react-17`) with the following variables.
-   See [`@trycourier/courier-react-17`](../../@trycourier/courier-react-17/) for more information on authenticating with the Courier SDKs.
-
-    ```sh
-    VITE_USER_ID={YOUR_USER_ID}
-    VITE_JWT={YOUR_JWT}
-    ```
-
-3. Run the example app
-
-    ```sh
-    yarn workspace react-17 run dev
-    ```
-
-4. Open [http://localhost:5173](http://localhost:5173) in your browser.
-
-Changes made to the app and `@trycourier` modules are hot-reloaded during development.
-
-## Plugins
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+```bash
+yarn install
+yarn build-packages
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Copy the env file, then add a user ID and a JWT for that user ([get a JWT](#get-a-jwt)):
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+```bash
+cp examples/react-17/.env.example examples/react-17/.env
+```
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
+Start the dev server and open [localhost:5173](http://localhost:5173):
+
+```bash
+yarn workspace react-17 dev
+```
+
+Edits to the app hot-reload. After you change SDK source under `@trycourier/`, restart the dev server. Without a user ID and JWT, every page still renders, with a notice at the top and no messages.
+
+## Get a JWT
+
+Copy an API key from your [Courier API keys page](https://app.courier.com/settings/api-keys) and export it:
+
+```bash
+export COURIER_API_KEY=YOUR_COURIER_API_KEY
+```
+
+Then mint a token for a test user. The scope names the user and what the token can do:
+
+```bash
+curl -X POST https://api.courier.com/auth/issue-token \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "scope": "user_id:example-user inbox:read:messages inbox:write:events read:preferences write:preferences",
+    "expires_in": "1 day"
+  }'
+```
+
+Put `example-user` in `VITE_USER_ID` and the returned `token` in `VITE_JWT` in `examples/react-17/.env`, then restart the dev server. The "Not signed in" notice goes away. In your own app, mint tokens on your server, never in the browser.
+
+## Send a test message
+
+Send the user a message on the inbox channel, and it shows up on every inbox page:
+
+```bash
+curl -X POST https://api.courier.com/send \
+  -H "Authorization: Bearer $COURIER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": {
+      "to": { "user_id": "example-user" },
+      "content": { "title": "Welcome to Courier", "body": "Your inbox is working." },
+      "routing": { "method": "single", "channels": ["inbox"] }
+    }
+  }'
+```
+
+## EU workspaces
+
+Set `VITE_COURIER_REGION=eu` in `examples/react-17/.env`, and mint the token from `https://api.eu.courier.com/auth/issue-token`. A US token won't work against EU hosts.
+
+## Checks
+
+```bash
+yarn workspace react-17 build
+yarn workspace react-17 lint
 ```

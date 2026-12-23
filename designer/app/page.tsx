@@ -23,9 +23,12 @@ import { defaultFeeds, type CourierInboxFeed } from '@trycourier/courier-react';
 import {
   DEFAULT_API_ENVIRONMENT,
   areApiUrlsEqual,
+  getApiEnvironmentStatus,
   getApiUrlsFromSearchParams
 } from "@/app/lib/api-urls";
 import { useApiEnvironments } from "@/app/lib/use-api-environments";
+import { useSessionApiKey, writeSessionApiKey } from "@/app/lib/api-key-session";
+import { EnvironmentUnavailable } from "@/components/EnvironmentUnavailable";
 import { themePresets, type ThemePreset } from '@/components/theme-presets';
 import { ExternalLink as ExternalLinkBase, FlaskConical as FlaskConicalBase, Send as SendBase, X as XBase } from 'lucide-react';
 
@@ -101,11 +104,7 @@ function HomeContent() {
 
   // A `?env=staging|dev` deep link needs the internal config before we sign in —
   // otherwise we'd briefly connect to production. Public envs never wait.
-  const isInternalEnv =
-    apiEnvironment !== 'production' &&
-    apiEnvironment !== 'production-eu' &&
-    apiEnvironment !== 'custom';
-  const isEnvironmentPending = isInternalEnv && !environmentsLoaded;
+  const environmentStatus = getApiEnvironmentStatus(apiEnvironment, environmentsLoaded);
 
   // Get courierRest for API calls
   const courierRest = apiUrls.courier.rest;
@@ -116,8 +115,13 @@ function HomeContent() {
   // Tenant to scope the session to (advanced mode only). Empty means unscoped.
   const tenantId = searchParams.get('tenantId') || undefined;
 
-  // Get apiKey override from query params
-  const overrideApiKey = searchParams.get('apiKey') || undefined;
+  // API key override, kept in sessionStorage (never the URL). See app/lib/api-key-session.ts.
+  // Advanced mode only, so a key saved on /tests doesn't silently apply to the plain demo.
+  // An old ?apiKey= link is switched to advanced mode, so its key still applies.
+  const apiKeyScope = { env: apiEnvironment, apiUrls };
+  const storedApiKey = useSessionApiKey(apiKeyScope);
+  const overrideApiKey = isAdvancedMode ? storedApiKey : undefined;
+  const clearApiKey = () => writeSessionApiKey(undefined, apiKeyScope);
   const brandId = searchParams.get('brandId') || undefined;
   const topicId = searchParams.get('topicId') || undefined;
   const clientKey = searchParams.get('clientKey') || undefined;
@@ -142,6 +146,8 @@ function HomeContent() {
     const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
     router.replace(newUrl, { scroll: false });
   }, [searchParams, pathname, router]);
+
+  const switchToProduction = () => updateUrlParams('env', DEFAULT_API_ENVIRONMENT, DEFAULT_API_ENVIRONMENT);
 
   // Wrapper functions that update both state and URL
   const setActiveLeftTab = useCallback((tab: LeftTab) => {
@@ -385,12 +391,14 @@ function HomeContent() {
             variant="outline"
             size="sm"
             className="lg:hidden"
+            disabled={environmentStatus !== 'ready'}
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
             <Send className="h-4 w-4 mr-1" />
             Send a Test Message
           </Button>
-          {isMobileMenuOpen && (
+          {/* It signs in too, so it waits for the environment like the main content does. */}
+          {isMobileMenuOpen && environmentStatus === 'ready' && (
             <>
               {/* Backdrop */}
               <div
@@ -417,6 +425,7 @@ function HomeContent() {
                   overrideUserId={overrideUserId}
                   tenantId={tenantId}
                   apiKey={overrideApiKey}
+                  onClearApiKey={clearApiKey}
                   hideLoadingState={true}
                 >
                   {({ userId, onClearUser }) => (
@@ -478,12 +487,17 @@ function HomeContent() {
       </div>
 
       {/* Main Content: Left and Right Panels */}
-      {isEnvironmentPending ? (
+      {environmentStatus === 'loading' ? (
         <div className="flex flex-1 items-center justify-center text-muted-foreground">
           Loading environment…
         </div>
+      ) : environmentStatus === 'unavailable' ? (
+        <EnvironmentUnavailable
+          environment={apiEnvironment}
+          onUseProduction={switchToProduction}
+        />
       ) : (
-      <CourierAuth apiUrls={shouldPassApiUrls ? apiUrls : undefined} overrideUserId={overrideUserId} tenantId={tenantId} apiKey={overrideApiKey}>
+      <CourierAuth apiUrls={shouldPassApiUrls ? apiUrls : undefined} overrideUserId={overrideUserId} tenantId={tenantId} apiKey={overrideApiKey} onClearApiKey={clearApiKey} onUseProduction={apiEnvironment === DEFAULT_API_ENVIRONMENT ? undefined : switchToProduction}>
         {({ userId, onClearUser }) => (
           <div className="flex flex-1 overflow-hidden">
             {/* Left Panel - Hidden on mobile, shown on desktop */}

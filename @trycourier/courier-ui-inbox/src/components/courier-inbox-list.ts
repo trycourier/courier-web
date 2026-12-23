@@ -156,6 +156,14 @@ export class CourierInboxList extends CourierBaseElement {
         height: 100%;
       }
 
+      /* The list starts below the header, so its exact middle looks low in the inbox as a whole.
+         Lift the error and empty states toward the inbox's middle. A percentage of an auto
+         height is ignored, so an inbox that sizes to its content stays as it is. */
+      ${CourierInboxList.id} courier-info-state .container {
+        position: relative;
+        top: -7%;
+      }
+
       /* Webkit scrollbar styling - show thumb, hide track background, overlay above content */
       ${CourierInboxList.id}::-webkit-scrollbar {
         width: ${scrollbar?.width ?? '8px'};
@@ -214,6 +222,11 @@ export class CourierInboxList extends CourierBaseElement {
     this.render();
   }
 
+  /** Whether messages are on screen, rather than the loading, empty or error state. */
+  public get isShowingMessages(): boolean {
+    return !this._error && !this._isLoading && this._messages.length > 0;
+  }
+
   public setError(error: Error | null): void {
     this._error = error;
     this._isLoading = false;
@@ -255,7 +268,7 @@ export class CourierInboxList extends CourierBaseElement {
   }
 
   public refreshInfoStateThemes() {
-    this._emptyContainer?.updateStyles(this.errorProps);
+    this._errorContainer?.updateStyles(this.errorProps);
     this._emptyContainer?.updateStyles(this.emptyProps);
   }
 

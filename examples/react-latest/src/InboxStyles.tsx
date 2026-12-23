@@ -1,17 +1,8 @@
-import { useEffect } from 'react';
-import {
-  CourierInbox,
-  useCourier,
-  type CourierInboxTheme,
-  type CourierInboxListItemFactoryProps,
-  type CourierInboxListItemActionFactoryProps,
-} from '@trycourier/courier-react';
+import { CourierInbox, type CourierInboxTheme } from '@trycourier/courier-react';
 
-/**
- * The same live feed rendered three ways. A value set on a theme outranks the one the action
- * carries, so the middle pane — which sets shape and typography but names no colours — still
- * shows the colours the templates asked for, while the right-hand pane replaces them.
- */
+// One inbox, three themes. A value set on the theme beats the one the message's action
+// carries. This theme sets shape and type but no colors, so actions keep the colors
+// their template gave them.
 const themed: CourierInboxTheme = {
   inbox: {
     list: {
@@ -39,11 +30,8 @@ const themed: CourierInboxTheme = {
   },
 };
 
-/**
- * A theme that names the colours outright. Because a value set on the theme outranks the one the
- * action carries, every button is drawn in the theme's palette whatever the template asked for —
- * while the action's `style` still decides which block applies.
- */
+// This theme sets colors too, so every action uses them, whatever the template said.
+// The action's style (primary, secondary, tertiary, or link) still picks which block applies.
 const overriding: CourierInboxTheme = {
   inbox: {
     list: {
@@ -74,65 +62,21 @@ const overriding: CourierInboxTheme = {
 
 function Pane({ title, theme }: { title: string; theme?: CourierInboxTheme }) {
   return (
-    <div style={{ flex: 1, minWidth: 340, display: 'flex', flexDirection: 'column' }}>
-      <h2
-        style={{
-          font: '600 12px/1 system-ui, sans-serif',
-          letterSpacing: '.08em',
-          textTransform: 'uppercase',
-          color: '#737373',
-          padding: '16px 16px 12px',
-          margin: 0,
-        }}
-      >
-        {title}
-      </h2>
-      <div style={{ flex: 1, borderTop: '1px solid #E5E5E5' }}>
-        <CourierInbox
-          lightTheme={theme}
-          mode="light"
-          onMessageClick={({ message, index }: CourierInboxListItemFactoryProps) => {
-            alert('Message clicked at index ' + index + ':\n' + JSON.stringify(message, null, 2));
-          }}
-          onMessageActionClick={({ message, action, index }: CourierInboxListItemActionFactoryProps) => {
-            // The click is reported to Courier before this runs, using action.data.trackingId.
-            alert(
-              'Action clicked at index ' + index + ':\n' +
-              'Action: ' + JSON.stringify(action, null, 2) + '\n' +
-              'Message: ' + JSON.stringify(message, null, 2)
-            );
-          }}
-        />
+    <section style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <h2 style={{ margin: '0 0 8px', opacity: 0.7, fontSize: 13, fontWeight: 600 }}>{title}</h2>
+      <div style={{ border: '1px solid rgb(127 127 127 / 0.25)', borderRadius: 8, overflow: 'hidden' }}>
+        <CourierInbox lightTheme={theme} mode="light" height="560px" />
       </div>
-    </div>
+    </section>
   );
 }
 
-export default function App() {
-  const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-      apiUrls: {
-        courier: {
-          rest: import.meta.env.VITE_COURIER_REST_URL,
-          graphql: import.meta.env.VITE_COURIER_GRAPHQL_URL,
-        },
-        inbox: {
-          graphql: import.meta.env.VITE_INBOX_GRAPHQL_URL,
-          webSocket: import.meta.env.VITE_INBOX_WEBSOCKET_URL,
-        },
-      },
-    });
-  }, []);
-
+export default function InboxStyles() {
   return (
-    <div style={{ display: 'flex', height: '100vh', gap: 1, background: '#E5E5E5' }}>
-      <Pane title="SDK defaults" />
-      <Pane title="Themed actions" theme={themed} />
-      <Pane title="Theme overrides the message" theme={overriding} />
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+      <Pane title="Default" />
+      <Pane title="Shape and type only" theme={themed} />
+      <Pane title="Colors too" theme={overriding} />
     </div>
   );
 }

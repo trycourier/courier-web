@@ -4,33 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="../styles.css">
+  <title>Inbox: Theme in JavaScript · Courier web components</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-  <style>
-    @font-face {
-      font-family: 'Poppins';
-      src: url('../Poppins-Regular.ttf') format('truetype');
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-  </style>
-
-  <courier-inbox id="inbox"></courier-inbox>
+  <main class="demo">
+    <courier-inbox id="inbox"></courier-inbox>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
+    import '@trycourier/courier-ui-inbox';
 
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
-
-    // Reference the element
     const inbox = document.getElementById('inbox');
 
     const theme = {
@@ -153,15 +139,13 @@
       },
     }
 
-    // Set the theme
+    // Use the same theme in light and dark mode.
     inbox.setLightTheme(theme);
     inbox.setDarkTheme(theme);
 
-    // Set the mode
-    // This will force light, dark or system theme mode
+    // 'light' or 'dark' pins the mode. Leave it unset to follow the system.
     inbox.setMode('light');
 
-    // Set custom feeds with the specified structure
     inbox.setFeeds([
       {
         feedId: 'all',
@@ -223,7 +207,6 @@
         ]
       }
     ]);
-
   </script>
 
 </body>

@@ -1,53 +1,74 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import {
-  CourierToastComponent,
   CourierService,
+  CourierToastComponent,
   type CourierToastTheme,
+  type InboxAction,
+  type InboxMessage,
 } from '@trycourier/courier-angular';
 import ToastIcon from '../../toast-icon.svg?raw';
+
+const themedToast: CourierToastTheme = {
+  item: {
+    title: {
+      color: '#6366f1',
+      weight: '600',
+      family: 'Poppins',
+      size: '15px',
+    },
+    body: {
+      family: 'Poppins',
+      size: '14px',
+    },
+    actions: {
+      font: {
+        family: 'Poppins',
+        size: '13px',
+        weight: '500',
+      },
+    },
+    backgroundColor: '#edeefc',
+    border: '1px solid #cdd1ff',
+    borderRadius: '15px',
+    icon: {
+      svg: ToastIcon,
+    },
+  },
+};
+
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
 @Component({
   selector: 'app-toast-themed',
   standalone: true,
   imports: [CourierToastComponent],
   template: `
-    <div
-      style="margin: 0; min-height: 100vh; padding: 40px; box-sizing: border-box; background: white;
-             font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;"
-    >
-      <button type="button" (click)="showToast()">Show themed toast</button>
-      <courier-toast [lightTheme]="themedToast"></courier-toast>
-    </div>
+    <button type="button" (click)="showToast()">Show a themed toast</button>
+    <courier-toast [lightTheme]="themedToast" mode="light" (toastItemActionClick)="onAction($event)" />
   `,
 })
-export class ToastThemedComponent implements OnInit {
-  constructor(private courier: CourierService) {}
+export class ToastThemedComponent {
+  private readonly courier = inject(CourierService);
+  private readonly router = inject(Router);
 
-  readonly themedToast: CourierToastTheme = {
-    item: {
-      title: { color: '#6366f1', weight: '600', family: 'Poppins', size: '15px' },
-      body: { family: 'Poppins', size: '14px' },
-      actions: { font: { family: 'Poppins', size: '13px', weight: '500' } },
-      backgroundColor: '#edeefc',
-      border: '1px solid #cdd1ff',
-      borderRadius: '15px',
-      icon: { svg: ToastIcon },
-    },
-  };
-
-  ngOnInit(): void {
-    this.courier.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-    });
-  }
+  readonly themedToast = themedToast;
 
   showToast(): void {
     this.courier.addToastMessage({
-      messageId: 'themed-1',
-      title: '📸 New photos from Fred L.',
-      body: 'Fred shared 4 photos.',
-      actions: [{ content: 'See more' }, { content: 'Mark read' }],
+      messageId: `themed-${nextId++}`,
+      title: 'New photos from Fred L.',
+      body: 'Fred shared 4 photos with you.',
+      actions: [
+        { content: 'View inbox', href: '/examples/inbox' },
+        { content: 'Dismiss' },
+      ],
     });
+  }
+
+  onAction({ message, action }: { message: InboxMessage; action: InboxAction }): void {
+    if (action.href) this.router.navigateByUrl(action.href);
+    else this.courier.removeToastMessage(message);
   }
 }

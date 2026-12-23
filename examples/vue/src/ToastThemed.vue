@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { CourierToast, useCourier, type CourierToastTheme } from '@trycourier/courier-vue';
+import { useRouter } from 'vue-router';
+import {
+  CourierToast,
+  useCourier,
+  type CourierToastTheme,
+  type InboxAction,
+  type InboxMessage,
+} from '@trycourier/courier-vue';
 import ToastIcon from './toast-icon.svg?raw';
 
 const themedToast: CourierToastTheme = {
@@ -31,37 +37,31 @@ const themedToast: CourierToastTheme = {
   },
 };
 
-const courier = useCourier();
+const { toast } = useCourier();
+const router = useRouter();
 
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
+// Toasts are tracked by messageId, so each one needs its own.
+let nextId = 1;
 
 const showToast = () => {
-  courier.toast.value.addMessage({
-    messageId: 'themed-1',
-    title: '📸 New photos from Fred L.',
-    body: 'Fred shared 4 photos.',
-    actions: [{ content: 'See more' }, { content: 'Mark read' }],
+  toast.value.addMessage({
+    messageId: `themed-${nextId++}`,
+    title: 'New photos from Fred L.',
+    body: 'Fred shared 4 photos with you.',
+    actions: [
+      { content: 'View inbox', href: '/examples/inbox' },
+      { content: 'Dismiss' },
+    ],
   });
+};
+
+const onToastItemActionClick = ({ message, action }: { message: InboxMessage; action: InboxAction }) => {
+  if (action.href) router.push(action.href);
+  else toast.value.removeMessage(message);
 };
 </script>
 
 <template>
-  <div
-    :style="{
-      margin: 0,
-      minHeight: '100vh',
-      padding: '40px',
-      boxSizing: 'border-box',
-      background: 'white',
-      fontFamily: `'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif`,
-    }"
-  >
-    <button type="button" @click="showToast">Show themed toast</button>
-    <CourierToast :light-theme="themedToast" />
-  </div>
+  <button type="button" @click="showToast">Show a themed toast</button>
+  <CourierToast :light-theme="themedToast" mode="light" :on-toast-item-action-click="onToastItemActionClick" />
 </template>

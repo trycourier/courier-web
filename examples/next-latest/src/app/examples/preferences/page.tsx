@@ -1,33 +1,8 @@
-'use client'
+'use client';
 
-import { useEffect } from 'react'
-import { CourierPreferences, useCourier } from '@trycourier/courier-react'
+import { CourierPreferences } from '@trycourier/courier-react';
 
+// Shows the topics and channels set up in your workspace's preferences.
 export default function PreferencesDefault() {
-
-  const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: process.env.NEXT_PUBLIC_USER_ID!,
-      jwt: process.env.NEXT_PUBLIC_JWT!,
-    });
-  }, []);
-
-  return (
-    <div
-      style={{
-        margin: 0,
-        minHeight: '100vh',
-        background: '#F5F5F5',
-        fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
-      }}
-    >
-      <div style={{ padding: '40px 16px' }}>
-        <CourierPreferences />
-      </div>
-    </div>
-  );
-
+  return <CourierPreferences />;
 }

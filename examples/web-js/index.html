@@ -4,39 +4,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>web-js</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Courier web components examples</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/src/page.js"></script>
 </head>
 
 <body>
-
-  <div style="padding: 24px">
-    <div style="margin-bottom: 24px">
-      <a href="/examples.html" style="color: #0066cc; text-decoration: underline">
-        View All Examples →
-      </a>
-    </div>
-    <courier-inbox id="inbox"></courier-inbox>
-  </div>
+  <main class="home">
+    <header>
+      <h1>Courier web components</h1>
+      <p>
+        The inbox for the user in your <code>.env</code>.
+        <a href="/examples.html">Browse all examples →</a>
+      </p>
+    </header>
+    <courier-inbox height="70vh"></courier-inbox>
+  </main>
 
   <script type="module">
-    import { Courier } from '@trycourier/courier-ui-inbox';
-
-    // Authenticate the user with the inbox
-    Courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT
-    });
-
-    // Reference the courier-inbox element
-    const inbox = document.getElementById('inbox');
-
-    // Handle message clicks
-    inbox.onMessageClick((props) => {
-      alert(JSON.stringify(props, null, 2));
-    });
+    // Importing the package registers <courier-inbox> and the other elements.
+    import '@trycourier/courier-ui-inbox';
   </script>
-
 </body>
 
 </html>

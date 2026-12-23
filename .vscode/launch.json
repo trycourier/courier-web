@@ -76,7 +76,6 @@
         "vue",
         "angular",
         "next-latest",
-        "next-12",
         "react-latest",
         "react-17",
         "designer"
@@ -92,7 +91,10 @@
         { "label": "courier-react",          "value": "workspace @trycourier/courier-react run test" },
         { "label": "courier-react-17",       "value": "workspace @trycourier/courier-react-17 run test" },
         { "label": "courier-ui-inbox",       "value": "workspace @trycourier/courier-ui-inbox run test" },
-        { "label": "courier-ui-toast",       "value": "workspace @trycourier/courier-ui-toast run test" }
+        { "label": "courier-ui-toast",       "value": "workspace @trycourier/courier-ui-toast run test" },
+        { "label": "courier-ui-preferences", "value": "workspace @trycourier/courier-ui-preferences run test" },
+        { "label": "courier-vue",            "value": "workspace @trycourier/courier-vue run test" },
+        { "label": "courier-angular",        "value": "workspace @trycourier/courier-angular run test" }
       ]
     }
   ]

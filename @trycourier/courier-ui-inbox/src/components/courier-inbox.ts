@@ -247,10 +247,7 @@ export class CourierInbox extends CourierBaseElement {
     this._authListener = Courier.shared.addAuthenticationListener(({ userId }) => {
       if (this._isPreview) return;
       if (userId) {
-        this.refresh().catch((err) => {
-          // Inbox fetch can fail (e.g. network). Handle to avoid unhandled rejection.
-          Courier.shared.client?.options.logger?.warn?.('Inbox refresh failed after sign-in', err);
-        });
+        this.refreshInBackground();
       }
     });
   }
@@ -280,7 +277,12 @@ export class CourierInbox extends CourierBaseElement {
       // render every message past the first page twice.
       onDataSetChange: (dataset: InboxDataSet) => {
         if (this._currentTabId === dataset.id) {
-          this._list?.setDataSet(dataset);
+          // Loading for a new user empties the dataset first. Show the skeleton, not "No messages".
+          if (CourierInboxDatastore.shared.hasLoadedDataset(dataset.id)) {
+            this._list?.setDataSet(dataset);
+          } else {
+            this._list?.setLoading(true);
+          }
           this.updateHeader();
         }
       },
@@ -321,7 +323,7 @@ export class CourierInbox extends CourierBaseElement {
     CourierInboxDatastore.shared.addDataStoreListener(this._datastoreListener);
 
     // Refresh the inbox
-    this.refresh();
+    this.refreshInBackground();
   }
 
   private attachElements() {
@@ -361,7 +363,7 @@ export class CourierInbox extends CourierBaseElement {
       canClickListItems: false,
       canLongPressListItems: false,
       onRefresh: () => {
-        this.refresh();
+        this.refreshInBackground();
       },
       onPaginationTrigger: async (datasetId: string) => {
         try {
@@ -600,10 +602,11 @@ export class CourierInbox extends CourierBaseElement {
     const loadId = ++this._tabLoadId;
     this.reloadListForTab().catch((err) => {
       // Loading the tab can fail (e.g. network). Show the list's error state instead
-      // of leaving the skeleton up, unless the user has moved on to another tab or a
-      // newer load (switching away and back) has replaced this one.
+      // of leaving the skeleton up, unless the user has moved on to another tab, a newer
+      // load (switching away and back) has replaced this one, or an overlapping reload
+      // has already put this tab's messages on screen.
       Courier.shared.client?.options.logger?.error?.('Inbox failed to load tab', err);
-      if (loadId === this._tabLoadId && this._currentTabId === tabId) {
+      if (loadId === this._tabLoadId && this._currentTabId === tabId && !this._list?.isShowingMessages) {
         this._list?.setError(err instanceof Error ? err : new Error(String(err)));
       }
     });
@@ -674,7 +677,7 @@ export class CourierInbox extends CourierBaseElement {
     if (this._isPreview) {
       this.renderPreview();
     } else {
-      this.refresh();
+      this.refreshInBackground();
     }
   }
 
@@ -735,10 +738,10 @@ export class CourierInbox extends CourierBaseElement {
 
   }
 
-  private async load(props: { canUseCache: boolean }) {
+  private async afterLoad() {
 
-    // Load the inbox data
-    await CourierInboxDatastore.shared.load(props);
+    // The host switched to preview data while this was loading. Leave its badges alone.
+    if (this._isPreview) return;
 
     // Update all tab unread counts immediately after loading data
     for (const feed of this._feeds) {
@@ -749,25 +752,65 @@ export class CourierInbox extends CourierBaseElement {
     await CourierInboxDatastore.shared.listenForUpdates();
   }
 
+  /** Whether the inbox fetches at all: not in preview mode, and only once a user is signed in. */
+  private canFetch(): boolean {
+
+    // Preview mode renders injected data only — never fetch.
+    if (this._isPreview) return false;
+
+    // Nothing to load until a user is signed in
+    if (!Courier.shared.client?.options.userId) {
+      Courier.shared.client?.options.logger.error('No user signed in. Please call Courier.shared.signIn(...) to load the inbox.')
+      return false;
+    }
+
+    return true;
+  }
+
   /**
    * Forces a reload of the inbox data, bypassing the cache.
    */
   public async refresh() {
+    if (!this.canFetch()) return;
 
-    // Preview mode renders injected data only — never fetch.
-    if (this._isPreview) return;
+    await Promise.all(this.reloadDatasets());
+    await this.afterLoad();
+  }
 
-    // Refresh the inbox if the user is already signed in
-    if (!Courier.shared.client?.options.userId) {
-      Courier.shared.client?.options.logger.error('No user signed in. Please call Courier.shared.signIn(...) to load the inbox.')
-      return;
-    }
+  /**
+   * Like refresh(), for callers that don't await it. A failure is logged, and the tabs
+   * that loaded still get their badges and realtime updates.
+   */
+  private refreshInBackground() {
+    if (!this.canFetch()) return;
 
-    // Load the inbox data
-    return this.load({
-      canUseCache: false
+    const loads = this.reloadDatasets().map(load => load.catch((err) => {
+      Courier.shared.client?.options.logger?.error?.('Inbox failed to refresh', err);
+    }));
+
+    Promise.all(loads).then(() => this.afterLoad()).catch((err) => {
+      Courier.shared.client?.options.logger?.error?.('Inbox failed to refresh', err);
     });
+  }
 
+  /**
+   * Starts reloading every dataset in the shared datastore, including any the host registered
+   * besides this inbox's tabs. Each loads on its own, so a failure (e.g. network) belongs to
+   * its tab: the list shows it only if that tab is on screen, no newer load has started
+   * since, and there are no messages to keep (say, after the host renewed the user's token).
+   */
+  private reloadDatasets(): Promise<void>[] {
+    const loadId = ++this._tabLoadId;
+    return Object.keys(CourierInboxDatastore.shared.getDatasets()).map(async (tabId) => {
+      try {
+        await CourierInboxDatastore.shared.load({ canUseCache: false, datasetIds: [tabId] });
+      } catch (err) {
+        if (loadId === this._tabLoadId && this._currentTabId === tabId && !this._list?.isShowingMessages) {
+          this._list?.setError(err instanceof Error ? err : new Error(String(err)));
+        }
+        throw err;
+      }
+    });
   }
 
   /**
@@ -782,6 +825,9 @@ export class CourierInbox extends CourierBaseElement {
       this._previewDataSet = undefined;
       return;
     }
+
+    // The preview replaces any live load still running, so its failure isn't shown.
+    ++this._tabLoadId;
 
     // Detach from the shared datastore so live updates can't overwrite the preview.
     if (this._datastoreListener) {

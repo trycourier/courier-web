@@ -16,12 +16,9 @@ declare module '*.svg?raw' {
 }
 
 interface ImportMetaEnv {
-  readonly VITE_USER_ID: string;
-  readonly VITE_JWT: string;
-  readonly VITE_COURIER_REST_URL: string;
-  readonly VITE_COURIER_GRAPHQL_URL: string;
-  readonly VITE_INBOX_GRAPHQL_URL: string;
-  readonly VITE_INBOX_WEBSOCKET_URL: string;
+  readonly VITE_USER_ID?: string;
+  readonly VITE_JWT?: string;
+  readonly VITE_COURIER_REGION?: string;
 }
 
 interface ImportMeta {

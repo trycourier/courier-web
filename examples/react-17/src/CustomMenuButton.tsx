@@ -1,37 +1,52 @@
-import { useEffect } from 'react'
 import {
   CourierInboxPopupMenu,
-  useCourier,
   type CourierInboxMenuButtonFactoryProps,
 } from '@trycourier/courier-react-17';
 
-const CustomMenuButton = ({ totalUnreadCount, feeds }: CourierInboxMenuButtonFactoryProps) => (
-  <button>
-    Open the Inbox Popup. Total unread count: {totalUnreadCount}
-  </button>
-);
-
-export default function App() {
-
-  const courier = useCourier();
-
-  useEffect(() => {
-    courier.shared.signIn({
-      userId: import.meta.env.VITE_USER_ID,
-      jwt: import.meta.env.VITE_JWT,
-      showLogs: false,
-    });
-  }, []);
-
+function MenuButton({ unreadCount }: { unreadCount: number }) {
   return (
-    <div style={{ padding: '24px' }}>
-      <CourierInboxPopupMenu
-        renderMenuButton={(props: CourierInboxMenuButtonFactoryProps | null | undefined) => {
-          return <CustomMenuButton totalUnreadCount={props?.totalUnreadCount || 0} feeds={props?.feeds || []} />
-        }}
-      />
-    </div>
+    <button
+      type="button"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '8px 14px',
+        border: '1px solid rgb(127 127 127 / 0.35)',
+        borderRadius: 999,
+        background: 'transparent',
+        color: 'inherit',
+        font: 'inherit',
+        fontSize: 14,
+        cursor: 'pointer',
+      }}
+    >
+      Notifications
+      {unreadCount > 0 && (
+        <span
+          style={{
+            minWidth: 20,
+            padding: '1px 6px',
+            borderRadius: 999,
+            background: '#4f46e5',
+            color: '#fff',
+            fontSize: 12,
+            fontWeight: 600,
+          }}
+        >
+          {unreadCount}
+        </span>
+      )}
+    </button>
   );
-
 }
 
+export default function CustomMenuButton() {
+  return (
+    <CourierInboxPopupMenu
+      renderMenuButton={(props: CourierInboxMenuButtonFactoryProps | null | undefined) => (
+        <MenuButton unreadCount={props?.totalUnreadCount ?? 0} />
+      )}
+    />
+  );
+}

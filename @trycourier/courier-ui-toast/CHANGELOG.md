@@ -1,5 +1,22 @@
 # @trycourier/courier-ui-toast
 
+## 2.4.8
+
+### Patch Changes
+
+- Updated dependencies [[`464d36d`](https://github.com/trycourier/courier-web/commit/464d36deeef207bd3e16e8ad72170eae379b154d)]:
+  - @trycourier/courier-js@3.7.5
+
+## 2.4.7
+
+### Patch Changes
+
+- [#289](https://github.com/trycourier/courier-web/pull/289) [`ccca967`](https://github.com/trycourier/courier-web/commit/ccca96722d8504e42e79c2854d03208196a4cfd6) Thanks [@thomasschiavone](https://github.com/thomasschiavone)! - Fix dismissing a custom toast item when the toast also holds comment or text nodes, as Angular's content projection adds
+
+- Updated dependencies [[`ccca967`](https://github.com/trycourier/courier-web/commit/ccca96722d8504e42e79c2854d03208196a4cfd6), [`ccca967`](https://github.com/trycourier/courier-web/commit/ccca96722d8504e42e79c2854d03208196a4cfd6)]:
+  - @trycourier/courier-js@3.7.4
+  - @trycourier/courier-ui-core@2.5.6
+
 ## 2.4.6
 
 ### Patch Changes

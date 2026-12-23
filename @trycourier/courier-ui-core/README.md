@@ -1,4 +1,3 @@
-<!-- AUTO-GENERATED-OVERVIEW:START — Do not edit this section. It is generated from the Courier docs and overwritten on every sync. -->
 # Courier UI Core
 
 `@trycourier/courier-ui-core` is the shared core UI kit for Courier's browser SDKs. It provides the low-level Web Components, theming utilities, and color helpers that power [Courier Inbox](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-ui-inbox), [Courier Toast](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-ui-toast), and [Courier Preferences](https://github.com/trycourier/courier-web/tree/main/%40trycourier/courier-ui-preferences).
@@ -36,11 +35,11 @@ import {
 
 ## Documentation
 
-Full documentation: **[courier.com/docs/sdk-libraries](https://www.courier.com/docs/sdk-libraries/)**
+This package has no docs page of its own; the packages built on it do.
 
-- [Inbox Web Components](https://www.courier.com/docs/sdk-libraries/courier-ui-inbox-web/)
-- [Toast Web Components](https://www.courier.com/docs/sdk-libraries/courier-ui-toast-web/)
-<!-- AUTO-GENERATED-OVERVIEW:END -->
+- [Web Components SDK](https://www.courier.com/docs/sdk-libraries/courier-web-components) (inbox, toast, and preferences)
+- [Customize the inbox](https://www.courier.com/docs/in-app/customize-the-inbox), [toasts](https://www.courier.com/docs/in-app/customize-toasts), and [the preference center](https://www.courier.com/docs/in-app/customize-preferences)
+- [DESIGN.md](https://github.com/trycourier/courier-web/blob/main/DESIGN.md): the palette, theming model, and button variants this package provides
 
 ## Share feedback with Courier
 

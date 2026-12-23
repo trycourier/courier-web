@@ -21,8 +21,7 @@ export function parseTestsPageQuery(searchParams: URLSearchParams): {
 
   const pick = (paramName: string) => searchParams.get(paramName);
 
-  const apiKey = pick('apiKey');
-  if (apiKey !== null) form.apiKey = apiKey;
+  // apiKey is never taken from or written to the URL; the page keeps it in sessionStorage.
   const userId = pick('userId');
   if (userId !== null) form.userId = userId;
   const brandId = pick('brandId');
@@ -62,9 +61,6 @@ export function buildTestsPageQuery(form: TestsSharedFieldValues, env: TestApiEn
 
   if (env !== 'production') {
     p.set('env', env);
-  }
-  if (form.apiKey.trim()) {
-    p.set('apiKey', form.apiKey.trim());
   }
   if (form.userId.trim()) {
     p.set('userId', form.userId.trim());

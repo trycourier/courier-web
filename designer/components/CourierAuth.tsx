@@ -9,6 +9,7 @@ import {
 import { CourierRepo } from "@/app/lib/courier-repo";
 import { API_ENVIRONMENT_PRESETS } from "@/app/lib/api-urls";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 /** Inbox demo default user id persistence (main designer page). */
 export const COURIER_DEMO_USER_ID_STORAGE_KEY = 'courier_user_id';
@@ -49,6 +50,13 @@ interface CourierAuthProps {
    */
   tenantId?: string;
   apiKey?: string;
+  /** Clears the saved `apiKey`. The error screen offers it when sign-in with that key fails. */
+  onClearApiKey?: () => void;
+  /**
+   * Switches to production. The error screen offers it, because it can hide the
+   * settings, and the server's key doesn't work for every environment.
+   */
+  onUseProduction?: () => void;
   hideLoadingState?: boolean;
   /** localStorage key for the anonymous user id (default: inbox demo). Use `COURIER_TESTS_USER_ID_STORAGE_KEY` on /tests. */
   userIdStorageKey?: string;
@@ -65,6 +73,8 @@ export function CourierAuth({
   overrideUserId,
   tenantId,
   apiKey,
+  onClearApiKey,
+  onUseProduction,
   hideLoadingState,
   userIdStorageKey = COURIER_DEMO_USER_ID_STORAGE_KEY,
   skipJwtInitialization = false,
@@ -172,6 +182,9 @@ export function CourierAuth({
           return;
         }
         const errorMessage = err instanceof Error ? err.message : 'Failed to initialize Courier';
+        // Forget the earlier sign-in, so going back to its settings signs in again
+        // instead of counting as unchanged and leaving this error up.
+        setInitializedUserId(null);
         setError(errorMessage);
         setIsLoading(false);
         console.error('Error initializing Courier:', err);
@@ -213,7 +226,23 @@ export function CourierAuth({
     return (
       <div className="flex h-full items-center justify-center p-4">
         <Alert variant="destructive" className="max-w-md">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>
+            {error}
+            <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
+              {apiKey && onClearApiKey && (
+                // The override lives in sessionStorage, so a bad key would otherwise
+                // persist across reloads with no way back to the settings.
+                <Button variant="outline" size="sm" onClick={onClearApiKey}>
+                  Clear API key override and retry
+                </Button>
+              )}
+              {onUseProduction && (
+                <Button variant="outline" size="sm" onClick={onUseProduction}>
+                  Use production
+                </Button>
+              )}
+            </div>
+          </AlertDescription>
         </Alert>
       </div>
     );

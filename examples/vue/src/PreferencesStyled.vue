@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { CourierPreferences, useCourier, type CourierPreferencesTheme } from '@trycourier/courier-vue';
+import { CourierPreferences, type CourierPreferencesTheme } from '@trycourier/courier-vue';
 
 const FONT = 'Poppins';
 const ACCENT = '#8B5CF6';
@@ -55,26 +54,12 @@ const darkTheme: CourierPreferencesTheme = {
   },
 };
 
-const courier = useCourier();
-
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
+// With no mode set, the component follows the system theme, so it picks
+// lightTheme or darkTheme to match.
 </script>
 
 <template>
-  <div
-    :style="{
-      margin: 0,
-      minHeight: '100vh',
-      background: '#F4F1FB',
-    }"
-  >
-    <div :style="{ padding: '40px 16px' }">
-      <CourierPreferences :light-theme="lightTheme" :dark-theme="darkTheme" mode="light" />
-    </div>
-  </div>
+  <!-- With no mode set, the component follows the system theme, so it picks
+       lightTheme or darkTheme to match. -->
+  <CourierPreferences :light-theme="lightTheme" :dark-theme="darkTheme" />
 </template>

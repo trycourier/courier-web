@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useSearchParams, usePathname } from 'next/navigation';
+import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import { type CourierApiUrls } from "@trycourier/courier-react";
 import {
   type ApiEnvironment,
@@ -10,6 +10,7 @@ import {
   getPresetApiUrls,
 } from '@/app/lib/api-urls';
 import { useApiEnvironments } from '@/app/lib/use-api-environments';
+import { useSessionApiKey, writeSessionApiKey } from '@/app/lib/api-key-session';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ interface AdvancedTabProps {
 export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
+  const router = useRouter();
 
   // Load the internal environments so the switcher lists them (re-renders on arrival).
   useApiEnvironments();
@@ -38,8 +40,19 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
   const [inboxGraphql, setInboxGraphql] = useState(apiUrls.inbox.graphql);
   const [inboxWebSocket, setInboxWebSocket] = useState(apiUrls.inbox.webSocket);
 
-  const initialApiKey = searchParams.get('apiKey') || '';
-  const [apiKey, setApiKey] = useState(initialApiKey);
+  const formApiUrls: ApiUrls = {
+    courier: { rest: courierRest, graphql: courierGraphql },
+    inbox: { graphql: inboxGraphql, webSocket: inboxWebSocket },
+  };
+
+  // Follow the key stored for the environment selected here, so saving never moves one
+  // environment's key to another. Also picks up a key that loads after hydration.
+  const storedApiKey = useSessionApiKey({ env: selectedEnv, apiUrls: formApiUrls }) ?? '';
+  // What the user typed and hasn't saved; null shows the stored key.
+  const [apiKeyDraft, setApiKeyDraft] = useState<string | null>(null);
+  const apiKey = apiKeyDraft ?? storedApiKey;
+  // Another environment or host has its own key. Keep one the user typed, but not an emptied field.
+  const keepTypedApiKey = () => setApiKeyDraft((draft) => (draft?.trim() ? draft : null));
   const isCustom = selectedEnv === 'custom';
 
   const handleSave = () => {
@@ -54,28 +67,19 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     if (isCustom) {
       const productionUrls = getPresetApiUrls('production');
 
-      if (courierRest !== productionUrls.courier.rest) {
-        params.set('courierRest', courierRest);
-      } else {
-        params.delete('courierRest');
-      }
-
-      if (courierGraphql !== productionUrls.courier.graphql) {
-        params.set('courierGraphql', courierGraphql);
-      } else {
-        params.delete('courierGraphql');
-      }
-
-      if (inboxGraphql !== productionUrls.inbox.graphql) {
-        params.set('inboxGraphql', inboxGraphql);
-      } else {
-        params.delete('inboxGraphql');
-      }
-
-      if (inboxWebSocket !== productionUrls.inbox.webSocket) {
-        params.set('inboxWebSocket', inboxWebSocket);
-      } else {
-        params.delete('inboxWebSocket');
+      const customUrls = {
+        courierRest: [courierRest, productionUrls.courier.rest],
+        courierGraphql: [courierGraphql, productionUrls.courier.graphql],
+        inboxGraphql: [inboxGraphql, productionUrls.inbox.graphql],
+        inboxWebSocket: [inboxWebSocket, productionUrls.inbox.webSocket],
+      };
+      for (const [param, [value, productionUrl]] of Object.entries(customUrls)) {
+        const url = value.trim();
+        if (url && url !== productionUrl) {
+          params.set(param, url);
+        } else {
+          params.delete(param);
+        }
       }
     } else {
       params.delete('courierRest');
@@ -84,10 +88,16 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
       params.delete('inboxWebSocket');
     }
 
-    if (apiKey.trim()) {
-      params.set('apiKey', apiKey.trim());
-    } else {
-      params.delete('apiKey');
+    // The key goes to sessionStorage, never the URL (history, shared links, analytics).
+    const persisted = writeSessionApiKey(apiKey, { env: selectedEnv, apiUrls: formApiUrls });
+    params.delete('apiKey');
+    setApiKeyDraft(null);
+
+    if (!persisted) {
+      // Storage is blocked, so a reload would lose the key. Navigate in place instead.
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      return;
     }
 
     const basePath = '/inbox-demo';
@@ -108,7 +118,7 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     setCourierGraphql(preset.courier.graphql);
     setInboxGraphql(preset.inbox.graphql);
     setInboxWebSocket(preset.inbox.webSocket);
-    setApiKey('');
+    setApiKeyDraft('');
   };
 
   const hasChanges =
@@ -117,10 +127,11 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
     courierGraphql !== apiUrls.courier.graphql ||
     inboxGraphql !== apiUrls.inbox.graphql ||
     inboxWebSocket !== apiUrls.inbox.webSocket ||
-    apiKey !== initialApiKey;
+    apiKey !== storedApiKey;
 
   const handleEnvironmentChange = (nextEnv: ApiEnvironment) => {
     setSelectedEnv(nextEnv);
+    keepTypedApiKey();
 
     if (nextEnv === 'custom') {
       const productionUrls = getPresetApiUrls('production');
@@ -180,8 +191,8 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                 id="api-key"
                 type="text"
                 value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="pk_prod_..."
+                onChange={(e) => setApiKeyDraft(e.target.value === storedApiKey ? null : e.target.value)}
+                placeholder="Your Courier API key"
                 className="font-mono flex-1 min-w-0"
               />
               <CopyFieldButton value={apiKey} label="API key" className="shrink-0" />
@@ -261,7 +272,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="courier-rest"
                     type="text"
                     value={courierRest}
-                    onChange={(e) => setCourierRest(e.target.value)}
+                    onChange={(e) => {
+                      setCourierRest(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="https://api.courier.com"
                     className="font-mono flex-1 min-w-0"
                   />
@@ -278,7 +292,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="courier-graphql"
                     type="text"
                     value={courierGraphql}
-                    onChange={(e) => setCourierGraphql(e.target.value)}
+                    onChange={(e) => {
+                      setCourierGraphql(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="https://api.courier.com/client/q"
                     className="font-mono flex-1 min-w-0"
                   />
@@ -299,7 +316,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="inbox-graphql"
                     type="text"
                     value={inboxGraphql}
-                    onChange={(e) => setInboxGraphql(e.target.value)}
+                    onChange={(e) => {
+                      setInboxGraphql(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="https://inbox.courier.com/q"
                     className="font-mono flex-1 min-w-0"
                   />
@@ -316,7 +336,10 @@ export function AdvancedTab({ apiUrls, apiEnvironment }: AdvancedTabProps) {
                     id="inbox-websocket"
                     type="text"
                     value={inboxWebSocket}
-                    onChange={(e) => setInboxWebSocket(e.target.value)}
+                    onChange={(e) => {
+                      setInboxWebSocket(e.target.value);
+                      keepTypedApiKey();
+                    }}
                     placeholder="wss://realtime.courier.io"
                     className="font-mono flex-1 min-w-0"
                   />

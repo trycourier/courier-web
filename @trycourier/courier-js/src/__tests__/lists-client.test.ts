@@ -1,6 +1,6 @@
-import { env, getClient } from './utils';
+import { describeLive, env, getClient } from './utils';
 
-describe('ListsClient', () => {
+describeLive('ListsClient', () => {
   const courierClient = getClient();
 
   it('should put subscription successfully', async () => {

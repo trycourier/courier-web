@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-ui-inbox",
-  "version": "2.7.8",
+  "version": "2.7.10",
   "description": "Drop-in notification inbox as Web Components, for any framework or none. Real-time in-app notifications from Courier.",
   "exports": {
     ".": {
@@ -17,7 +17,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "build:ci": "yarn build && yarn generate-api-doc",
     "watch": "vite build --watch",
     "preview": "vite preview",
@@ -39,15 +39,18 @@
   "author": "Courier",
   "license": "MIT",
   "repository": {
-    "url": "https://github.com/trycourier/courier-web"
+    "type": "git",
+    "url": "git+https://github.com/trycourier/courier-web.git",
+    "directory": "@trycourier/courier-ui-inbox"
   },
+  "bugs": "https://github.com/trycourier/courier-web/issues",
   "homepage": "https://www.courier.com/docs/sdk-libraries/courier-web-components",
   "files": [
     "dist"
   ],
   "dependencies": {
-    "@trycourier/courier-js": "3.7.3",
-    "@trycourier/courier-ui-core": "2.5.5"
+    "@trycourier/courier-js": "3.7.5",
+    "@trycourier/courier-ui-core": "2.5.6"
   },
   "devDependencies": {
     "@types/jest": "29.5.14",

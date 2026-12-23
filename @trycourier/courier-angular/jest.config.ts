@@ -18,7 +18,6 @@ export default /** @type {import('ts-jest').JestConfigWithTsJest} */ ({
 
   roots: ['<rootDir>/src'],
   testMatch: ['**/__tests__/**/*(spec|test).ts', '**/?(*.)+(spec|test).ts'],
-  setupFiles: ['dotenv/config'],
   setupFilesAfterEnv: ['<rootDir>/src/jest.setup.ts'],
 
   moduleDirectories: ['node_modules', 'src'],

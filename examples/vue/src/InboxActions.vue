@@ -1,42 +1,34 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { ref } from 'vue';
 import {
   CourierInbox,
-  useCourier,
-  type CourierInboxListItemFactoryProps,
   type CourierInboxListItemActionFactoryProps,
+  type CourierInboxListItemFactoryProps,
 } from '@trycourier/courier-vue';
 
-const courier = useCourier();
+const lastEvent = ref('Click, long-press, or use an action on a message.');
 
-onMounted(() => {
-  courier.shared.signIn({
-    userId: import.meta.env.VITE_USER_ID,
-    jwt: import.meta.env.VITE_JWT,
-  });
-});
-
-const handleMessageClick = ({ message, index }: CourierInboxListItemFactoryProps) => {
-  alert('Message clicked at index ' + index + ':\n' + JSON.stringify(message, null, 2));
+const onMessageClick = ({ message, index }: CourierInboxListItemFactoryProps) => {
+  lastEvent.value = `Clicked message ${index + 1}: "${message.title}"`;
 };
-
-const handleMessageActionClick = ({ message, action, index }: CourierInboxListItemActionFactoryProps) => {
-  alert(
-    'Message action clicked at index ' + index + ':\n' +
-    'Action: ' + JSON.stringify(action, null, 2) + '\n' +
-    'Message: ' + JSON.stringify(message, null, 2)
-  );
+const onMessageActionClick = ({ message, action }: CourierInboxListItemActionFactoryProps) => {
+  lastEvent.value = `Clicked "${action.content}" on "${message.title}"`;
 };
-
-const handleMessageLongPress = ({ message, index }: CourierInboxListItemFactoryProps) => {
-  alert('Message long pressed at index ' + index + ':\n' + JSON.stringify(message, null, 2));
+const onMessageLongPress = ({ message }: CourierInboxListItemFactoryProps) => {
+  lastEvent.value = `Long-pressed "${message.title}"`;
 };
 </script>
 
 <template>
+  <p
+    role="status"
+    :style="{ margin: '0 0 12px', padding: '10px 12px', borderRadius: '8px', background: 'rgb(127 127 127 / 0.12)', fontSize: '14px' }"
+  >
+    {{ lastEvent }}
+  </p>
   <CourierInbox
-    :on-message-click="handleMessageClick"
-    :on-message-action-click="handleMessageActionClick"
-    :on-message-long-press="handleMessageLongPress"
+    :on-message-click="onMessageClick"
+    :on-message-action-click="onMessageActionClick"
+    :on-message-long-press="onMessageLongPress"
   />
 </template>
