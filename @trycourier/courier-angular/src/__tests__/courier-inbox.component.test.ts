@@ -5,6 +5,7 @@ import {
   type CourierInboxListItemFactoryProps,
 } from "@trycourier/courier-ui-inbox";
 import { CourierInboxComponent } from "../components/courier-inbox.component";
+import { CourierInboxPopupMenuComponent } from "../components/courier-inbox-popup-menu.component";
 import { createComponent, createFakeViewContainerRef, tick, type FakeEmbeddedView } from "./component-harness";
 
 // Importing CourierInboxElement registers the <courier-inbox> custom element, so
@@ -125,5 +126,43 @@ describe("CourierInboxComponent", () => {
       component.ngOnDestroy();
       expect((views[0] as FakeEmbeddedView).destroy).toHaveBeenCalled();
     });
+  });
+});
+
+// The element opens the action's link unless its DOM event is prevented.
+describe.each([
+  ["CourierInboxComponent", "courier-inbox", CourierInboxComponent],
+  ["CourierInboxPopupMenuComponent", "courier-inbox-popup-menu", CourierInboxPopupMenuComponent],
+])("%s action clicks", (_, tag, Component) => {
+  const props = { message: { messageId: "1" }, action: { href: "https://example.com" }, index: 0 };
+
+  const render = async () => {
+    const el = document.createElement(tag);
+    const component = createComponent<CourierInboxComponent | CourierInboxPopupMenuComponent>(
+      Component,
+      el,
+      createFakeViewContainerRef().viewContainerRef
+    );
+    component.ngAfterViewInit();
+    await tick();
+
+    const click = () =>
+      el.dispatchEvent(new CustomEvent("message-action-click", { detail: props, bubbles: true, cancelable: true }));
+    return { component, click };
+  };
+
+  it("leaves the link to the element when the output isn't bound", async () => {
+    const { click } = await render();
+
+    expect(click()).toBe(true);
+  });
+
+  it("emits and stops the link from opening when the output is bound", async () => {
+    const { component, click } = await render();
+    const emitted = jest.fn();
+    component.messageActionClick.subscribe(emitted);
+
+    expect(click()).toBe(false);
+    expect(emitted.mock.calls).toEqual([[props]]);
   });
 });

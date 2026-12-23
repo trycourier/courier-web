@@ -46,9 +46,13 @@ export const ChangeDetectionStrategy = { OnDefault: 1, OnPush: 0 } as const;
 /** Schema marker referenced in `@Component` metadata. */
 export const CUSTOM_ELEMENTS_SCHEMA = { name: "custom-elements" };
 
-/** Minimal `EventEmitter` — supports `.emit()` and `.subscribe()`. */
+/** Minimal `EventEmitter` — supports `.emit()`, `.subscribe()` and `.observed`. */
 export class EventEmitter<T> {
   private listeners: Array<(value: T) => void> = [];
+
+  get observed(): boolean {
+    return this.listeners.length > 0;
+  }
 
   emit(value: T): void {
     this.listeners.slice().forEach((listener) => listener(value));

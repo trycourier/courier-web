@@ -23,7 +23,7 @@ import {
   type CourierToastItemFactoryProps,
   type CourierToastTheme,
 } from "@trycourier/courier-ui-toast";
-import type { CourierComponentThemeMode } from "@trycourier/courier-ui-core";
+import { openActionLink, type CourierComponentThemeMode } from "@trycourier/courier-ui-core";
 import { setAttr, setBoolAttr, setJsonAttr } from "../utils/attributes";
 import { templateToHTMLElement } from "../utils/render-factory";
 
@@ -59,7 +59,7 @@ export class CourierToastComponent implements AfterViewInit, OnChanges, OnDestro
 
   /** Emits when a toast item is clicked. */
   @Output() toastItemClick = new EventEmitter<CourierToastItemClickEvent>();
-  /** Emits when a toast item action button is clicked. */
+  /** Emits when a toast item action button is clicked. Unbound, a click opens the action's link. */
   @Output() toastItemActionClick = new EventEmitter<CourierToastItemActionClickEvent>();
   /** Emits once the component has registered its handlers and render templates. */
   @Output() ready$ = new EventEmitter<boolean>();
@@ -75,7 +75,14 @@ export class CourierToastComponent implements AfterViewInit, OnChanges, OnDestro
       this.syncAttributes();
 
       this.el.onToastItemClick((props) => this.toastItemClick.emit(props));
-      this.el.onToastItemActionClick((props) => this.toastItemActionClick.emit(props));
+      this.el.onToastItemActionClick((props) => {
+        // Checked per click, since a host can subscribe at any time.
+        if (this.toastItemActionClick.observed) {
+          this.toastItemActionClick.emit(props);
+        } else {
+          openActionLink(props.action.href);
+        }
+      });
 
       if (this.toastItemTpl) {
         this.el.setToastItem((props: CourierToastItemFactoryProps) => this.renderTemplate(this.toastItemTpl!, props));

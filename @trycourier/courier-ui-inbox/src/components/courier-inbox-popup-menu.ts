@@ -73,6 +73,9 @@ export class CourierInboxPopupMenu extends CourierBaseElement implements Courier
 
   // State
   private _totalUnreadCount: number = 0;
+  /** The host set up action clicks without a handler, so the inbox opens the link and we only close. */
+  private _closeOnUnhandledActionClick = false;
+  private _onMessageActionClick?: (props: CourierInboxListItemActionFactoryProps) => void;
 
   // Feeds (stored from attribute before inner inbox is created)
   private _feeds?: CourierInboxFeed[];
@@ -133,6 +136,13 @@ export class CourierInboxPopupMenu extends CourierBaseElement implements Courier
 
     // Add event listeners
     this._triggerButton.addEventListener('click', this.togglePopup.bind(this));
+    // Set before the menu was mounted, or mounted again. Without it the link would open.
+    this._inbox.onMessageActionClick(this._onMessageActionClick);
+    this._inbox.addEventListener('message-action-click', () => {
+      if (this._closeOnUnhandledActionClick) {
+        this.closePopup();
+      }
+    });
     document.addEventListener('click', this.handleOutsideClick.bind(this));
 
     // Initialize popup position
@@ -353,15 +363,19 @@ export class CourierInboxPopupMenu extends CourierBaseElement implements Courier
 
   /**
    * Set a handler for message action click events.
+   *
+   * Without a handler, clicking an action opens its link in a new tab.
+   *
    * @param handler The function to call when a message action is clicked.
    */
   public onMessageActionClick(handler?: (props: CourierInboxListItemActionFactoryProps) => void) {
-    this._inbox?.onMessageActionClick((props) => {
-      if (handler) {
-        handler(props);
-      }
+    // Without a handler the inbox opens the link itself, unless the DOM event was prevented.
+    this._closeOnUnhandledActionClick = !handler;
+    this._onMessageActionClick = handler && ((props) => {
+      handler(props);
       this.closePopup();
     });
+    this._inbox?.onMessageActionClick(this._onMessageActionClick);
   }
 
   /**

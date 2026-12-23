@@ -132,6 +132,27 @@ describe("courier-toast", () => {
         action,
       });
     });
+
+    it("should open the action's link only when there is no handler", () => {
+      const open = jest.spyOn(window, "open").mockImplementation(() => null);
+      const clickAction = () => {
+        CourierToastDatastore.shared.addMessage({
+          ...INBOX_MESSAGE,
+          actions: [{ content: "Track order", href: "https://example.com/orders/1" }],
+        });
+        const buttons = document.querySelectorAll("courier-toast-item courier-button");
+        buttons[buttons.length - 1].shadowRoot?.querySelector("button")?.click();
+      };
+
+      clickAction();
+      expect(open.mock.calls).toEqual([["https://example.com/orders/1", "_blank", "noopener,noreferrer"]]);
+
+      toast.onToastItemActionClick(jest.fn());
+      clickAction();
+      expect(open).toHaveBeenCalledTimes(1);
+
+      open.mockRestore();
+    });
   });
 
   describe("enableAutoDismiss", () => {

@@ -1,4 +1,4 @@
-import { CourierBaseElement, CourierComponentThemeMode, injectGlobalStyle, registerElement } from "@trycourier/courier-ui-core";
+import { CourierBaseElement, CourierComponentThemeMode, injectGlobalStyle, openActionLink, registerElement } from "@trycourier/courier-ui-core";
 import { CourierToastThemeManager, CourierToastThemeSubscription } from "../types/courier-toast-theme-manager";
 import { CourierToastTheme, defaultLightTheme } from "../types/courier-toast-theme";
 import { AuthenticationListener, Courier, InboxMessage } from "@trycourier/courier-js";
@@ -121,7 +121,11 @@ export class CourierToast extends CourierBaseElement {
     this._onItemClick = handler;
   }
 
-  /** Set the handler invoked when a toast item action button is clicked. */
+  /**
+   * Set the handler invoked when a toast item action button is clicked.
+   *
+   * Without a handler, clicking an action opens its link in a new tab.
+   */
   public onToastItemActionClick(handler?: (props: CourierToastItemActionClickEvent) => void): void {
     this._onItemActionClick = handler;
   }
@@ -453,7 +457,11 @@ export class CourierToast extends CourierBaseElement {
           .catch(error => Courier.shared.client?.options.logger?.error('Error clicking toast action:', error));
       }
 
-      this._onItemActionClick?.(props);
+      if (this._onItemActionClick) {
+        this._onItemActionClick(props);
+      } else {
+        openActionLink(props.action.href);
+      }
     });
 
     // The auto-dismiss countdown (and its hover-to-pause behavior) is owned by

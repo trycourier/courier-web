@@ -77,7 +77,7 @@ export class CourierInboxComponent implements AfterViewInit, OnChanges, OnDestro
 
   /** Emits when a message is clicked. */
   @Output() messageClick = new EventEmitter<CourierInboxListItemFactoryProps>();
-  /** Emits when a message action (e.g., button) is clicked. */
+  /** Emits when a message action (e.g., button) is clicked. Unbound, a click opens the action's link. */
   @Output() messageActionClick = new EventEmitter<CourierInboxListItemActionFactoryProps>();
   /** Emits when a message is long-pressed (touch devices only). */
   @Output() messageLongPress = new EventEmitter<CourierInboxListItemFactoryProps>();
@@ -101,7 +101,15 @@ export class CourierInboxComponent implements AfterViewInit, OnChanges, OnDestro
       this.syncAttributes();
 
       this.el.onMessageClick((props) => this.messageClick.emit(props));
-      this.el.onMessageActionClick((props) => this.messageActionClick.emit(props));
+      // The DOM event rather than the element's handler: the element opens the action's link unless
+      // the event is prevented, by us or by the host. Checked per click, since a host can subscribe
+      // at any time.
+      this.el.addEventListener("message-action-click", (event) => {
+        if (this.messageActionClick.observed) {
+          event.preventDefault();
+          this.messageActionClick.emit((event as CustomEvent<CourierInboxListItemActionFactoryProps>).detail);
+        }
+      });
       this.el.onMessageLongPress((props) => this.messageLongPress.emit(props));
 
       if (this.headerTpl) {

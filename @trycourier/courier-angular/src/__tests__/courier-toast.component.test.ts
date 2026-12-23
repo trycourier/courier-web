@@ -58,6 +58,28 @@ describe("CourierToastComponent", () => {
     });
   });
 
+  describe("action clicks", () => {
+    it("opens the action's link until the host subscribes", async () => {
+      const open = jest.spyOn(window, "open").mockImplementation(() => null);
+      const { viewContainerRef } = createFakeViewContainerRef();
+      const component = createComponent(CourierToastComponent, el, viewContainerRef);
+      component.ngAfterViewInit();
+      await tick();
+
+      const onActionClick = jest.mocked(el.onToastItemActionClick).mock.calls[0][0]!;
+      const click = { message: { messageId: "1" }, action: { content: "Open", href: "https://example.com/" } };
+
+      onActionClick(click);
+      expect(open).toHaveBeenCalledTimes(1);
+
+      const received: unknown[] = [];
+      component.toastItemActionClick.subscribe((event) => received.push(event));
+      onActionClick(click);
+      expect(received).toEqual([click]);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("readiness", () => {
     it("emits ready$ exactly once after registering handlers", async () => {
       const { viewContainerRef } = createFakeViewContainerRef();
