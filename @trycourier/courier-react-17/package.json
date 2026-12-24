@@ -1,6 +1,6 @@
 {
   "name": "@trycourier/courier-react-17",
-  "version": "9.3.12",
+  "version": "9.3.13",
   "description": "Drop-in notification inbox, toasts, and preference center for React 17. Real-time in-app notifications from Courier.",
   "exports": {
     ".": {
@@ -52,11 +52,11 @@
   "homepage": "https://www.courier.com/docs/sdk-libraries/courier-react-web",
   "dependencies": {
     "@trycourier/courier-js": "3.7.5",
-    "@trycourier/courier-react-components": "2.3.12",
-    "@trycourier/courier-ui-core": "2.5.7",
-    "@trycourier/courier-ui-inbox": "2.7.11",
-    "@trycourier/courier-ui-toast": "2.4.9",
-    "@trycourier/courier-ui-preferences": "1.3.10"
+    "@trycourier/courier-react-components": "2.3.13",
+    "@trycourier/courier-ui-core": "2.5.8",
+    "@trycourier/courier-ui-inbox": "2.7.12",
+    "@trycourier/courier-ui-toast": "2.4.10",
+    "@trycourier/courier-ui-preferences": "1.3.11"
   },
   "peerDependencies": {
     "react": ">=17.0.0, <18.0.0",

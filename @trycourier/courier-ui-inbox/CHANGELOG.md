@@ -1,5 +1,14 @@
 # @trycourier/courier-ui-inbox
 
+## 2.7.12
+
+### Patch Changes
+
+- [#310](https://github.com/trycourier/courier-web/pull/310) [`4e1de9b`](https://github.com/trycourier/courier-web/commit/4e1de9b0005d9e450ec7ba115b742865bb938e19) Thanks [@mikemilla](https://github.com/mikemilla)! - Disable the inbox header's menu button in preview mode, so its actions can't change the signed-in user's messages
+
+- Updated dependencies [[`4e1de9b`](https://github.com/trycourier/courier-web/commit/4e1de9b0005d9e450ec7ba115b742865bb938e19)]:
+  - @trycourier/courier-ui-core@2.5.8
+
 ## 2.7.11
 
 ### Patch Changes
