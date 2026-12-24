@@ -521,8 +521,12 @@ export class InboxClient extends Client {
     archive(props: {
         messageId: string;
     }): Promise<void>;
-    archiveAll(): Promise<void>;
-    archiveRead(): Promise<void>;
+    archiveAll(props?: {
+        filter?: CourierGetInboxMessagesQueryFilter;
+    }): Promise<void>;
+    archiveRead(props?: {
+        filter?: CourierGetInboxMessagesQueryFilter;
+    }): Promise<void>;
     batchOpen(messageIds: string[]): Promise<void>;
     click(props: {
         messageId: string;
@@ -546,7 +550,9 @@ export class InboxClient extends Client {
     read(props: {
         messageId: string;
     }): Promise<void>;
-    readAll(): Promise<void>;
+    readAll(props?: {
+        filter?: CourierGetInboxMessagesQueryFilter;
+    }): Promise<void>;
     // Warning: (ae-forgotten-export) The symbol "CourierInboxSocket" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
@@ -629,6 +635,7 @@ export enum InboxMessageEvent {
 //
 // @public
 export interface InboxMessageEventEnvelope {
+    accountId?: string;
     data?: InboxMessage;
     event: InboxMessageEvent;
     messageId?: string;

@@ -413,13 +413,14 @@ export class InboxClient extends Client {
   }
 
   /**
-   * Mark all messages as read
+   * Mark all messages as read. If the client has a `tenantId`, only that tenant's messages are marked.
+   * @param filter - Only mark the messages this selects. Includes archived ones unless `archived` is false.
    * @returns Promise resolving when all messages are marked as read
    */
-  public async readAll(): Promise<void> {
+  public async readAll(props?: { filter?: CourierGetInboxMessagesQueryFilter }): Promise<void> {
     const query = `
       mutation TrackEvent {
-        markAllRead
+        markAllRead${this.createBulkArguments(props?.filter)}
       }
     `;
 
@@ -441,12 +442,13 @@ export class InboxClient extends Client {
   }
 
   /**
-   * Archive all read messages.
+   * Archive all read messages. If the client has a `tenantId`, only that tenant's messages are archived.
+   * @param filter - Only archive the read messages this selects
    */
-  public async archiveRead(): Promise<void> {
+  public async archiveRead(props?: { filter?: CourierGetInboxMessagesQueryFilter }): Promise<void> {
     const query = `
       mutation TrackEvent {
-        archiveRead
+        archiveRead${this.createBulkArguments(props?.filter)}
       }
     `;
 
@@ -468,12 +470,13 @@ export class InboxClient extends Client {
   }
 
   /**
-   * Archive all read messages.
+   * Archive all messages. If the client has a `tenantId`, only that tenant's messages are archived.
+   * @param filter - Only archive the messages this selects
    */
-  public async archiveAll(): Promise<void> {
+  public async archiveAll(props?: { filter?: CourierGetInboxMessagesQueryFilter }): Promise<void> {
     const query = `
       mutation TrackEvent {
-        archiveAll
+        archiveAll${this.createBulkArguments(props?.filter)}
       }
     `;
 
@@ -501,10 +504,14 @@ export class InboxClient extends Client {
    * @returns the FilterParamsInput to pass to a GraphQL query for messages
    */
   private createFilterParams(filter: CourierGetInboxMessagesQueryFilter) {
+    return `{ ${this.createFilterParts(filter).join(',')} }`;
+  }
+
+  private createFilterParts(filter: CourierGetInboxMessagesQueryFilter): string[] {
     const parts = []
 
     // Tenant scope lives only on the client (`tenantId`) and is applied to every inbox request,
-    // so a dev sets it once and all reads/counts are scoped to that tenant's account.
+    // so a dev sets it once and all requests are scoped to that tenant's account.
     if (this.options.tenantId) {
       parts.push(`accountId: "${this.options.tenantId}"`);
     }
@@ -525,7 +532,22 @@ export class InboxClient extends Client {
       parts.push(`from: "${filter.from}"`);
     }
 
-    return `{ ${parts.join(',')} }`;
+    return parts;
+  }
+
+  /**
+   * Create the arguments that limit a bulk mutation to a filter and the client's tenant.
+   * With neither, there are none and the mutation covers every message.
+   */
+  private createBulkArguments(filter: CourierGetInboxMessagesQueryFilter = {}): string {
+    const parts = this.createFilterParts(filter);
+
+    // A query leaves archived messages out unless asked for them. A bulk mutation has to be told to.
+    if (filter.archived === false) {
+      parts.push('archived: false');
+    }
+
+    return parts.length > 0 ? `(params: { ${parts.join(',')} })` : '';
   }
 
   /**

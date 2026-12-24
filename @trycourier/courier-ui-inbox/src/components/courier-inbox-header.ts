@@ -1,3 +1,4 @@
+import { Courier } from "@trycourier/courier-js";
 import { CourierFactoryElement, registerElement, CourierColors, injectGlobalStyle, CourierIconButton, CourierIconSVGs } from "@trycourier/courier-ui-core";
 import { CourierInboxFeedButton } from "./courier-inbox-feed-button";
 import { CourierInboxHeaderFactoryProps } from "../types/factories";
@@ -116,9 +117,7 @@ export class CourierInboxHeader extends CourierFactoryElement {
               color: actionMenu?.markAllRead?.icon?.color ?? 'red',
               svg: action.iconSVG ?? actionMenu?.markAllRead?.icon?.svg ?? CourierIconSVGs.read
             },
-            onClick: (_: CourierInboxMenuOption) => {
-              CourierInboxDatastore.shared.readAllMessages();
-            }
+            onClick: (_: CourierInboxMenuOption) => this.updateOpenTab('readAllMessages')
           });
           break;
         case 'archiveAll':
@@ -129,9 +128,7 @@ export class CourierInboxHeader extends CourierFactoryElement {
               color: actionMenu?.archiveAll?.icon?.color ?? 'red',
               svg: action.iconSVG ?? actionMenu?.archiveAll?.icon?.svg ?? CourierIconSVGs.archive
             },
-            onClick: (_: CourierInboxMenuOption) => {
-              CourierInboxDatastore.shared.archiveAllMessages();
-            }
+            onClick: (_: CourierInboxMenuOption) => this.updateOpenTab('archiveAllMessages')
           });
           break;
         case 'archiveRead':
@@ -142,15 +139,20 @@ export class CourierInboxHeader extends CourierFactoryElement {
               color: actionMenu?.archiveRead?.icon?.color ?? 'red',
               svg: action.iconSVG ?? actionMenu?.archiveRead?.icon?.svg ?? CourierIconSVGs.archiveRead
             },
-            onClick: (_: CourierInboxMenuOption) => {
-              CourierInboxDatastore.shared.archiveReadMessages();
-            }
+            onClick: (_: CourierInboxMenuOption) => this.updateOpenTab('archiveReadMessages')
           });
           break;
       }
     }
 
     return options;
+  }
+
+  private updateOpenTab(action: 'readAllMessages' | 'archiveAllMessages' | 'archiveReadMessages') {
+    // Rejects if the datastore doesn't have the tab, as when this is a preview.
+    CourierInboxDatastore.shared[action]({ datasetId: this.tabs?.selectedTabId }).catch(error => {
+      Courier.shared.client?.options.logger?.error(`[${CourierInboxHeader.id}] Error updating the open tab:`, error);
+    });
   }
 
   private refreshTheme() {

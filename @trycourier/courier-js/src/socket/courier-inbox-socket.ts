@@ -37,6 +37,15 @@ export class CourierInboxSocket extends CourierSocket {
    */
   private messageEventListeners: ((message: InboxMessageEventEnvelope) => void)[] = [];
 
+  /** Listeners called each time the socket opens after a stretch of being disconnected. */
+  private reconnectListeners: (() => void)[] = [];
+
+  /**
+   * Whether a connection has been lost, or couldn't be made, since the socket was last open.
+   * Messages sent in the meantime are never delivered over the socket.
+   */
+  private hasMissedMessages: boolean = false;
+
   /** Server-provided configuration for the client. */
   private config: Config | null = null;
 
@@ -59,6 +68,13 @@ export class CourierInboxSocket extends CourierSocket {
 
     // Subscribe to all events for the user.
     this.sendSubscribe();
+
+    if (this.hasMissedMessages) {
+      this.hasMissedMessages = false;
+      for (const listener of [...this.reconnectListeners]) {
+        listener();
+      }
+    }
 
     return Promise.resolve();
   }
@@ -105,12 +121,24 @@ export class CourierInboxSocket extends CourierSocket {
     return Promise.resolve();
   }
 
+  /**
+   * Closes the connection for good and removes every listener.
+   *
+   * Listeners are removed here rather than in {@link onClose}, which also runs when a
+   * connection drops and is about to be retried. They have to survive that, or messages
+   * sent after the reconnect reach the browser with nothing listening for them.
+   */
+  public close(code?: number, reason?: string): void {
+    super.close(code, reason);
+
+    this.messageEventListeners = [];
+    this.reconnectListeners = [];
+    this.hasMissedMessages = false;
+  }
+
   public onClose(_: CloseEvent): Promise<void> {
     // Cancel scheduled pings.
     this.clearPingInterval();
-
-    // Remove any message event listeners.
-    this.clearMessageEventListeners();
 
     // Clear any outstanding pings.
     this.pingTransactionManager.clearOutstandingRequests();
@@ -120,6 +148,12 @@ export class CourierInboxSocket extends CourierSocket {
 
   public onError(_: Event): Promise<void> {
     return Promise.resolve();
+  }
+
+  /** Every lost or failed connection the application didn't ask for ends up here. */
+  protected async retryConnection(suggestedBackoffTimeInMillis?: number): Promise<void> {
+    this.hasMissedMessages = true;
+    await super.retryConnection(suggestedBackoffTimeInMillis);
   }
 
   /**
@@ -181,6 +215,23 @@ export class CourierInboxSocket extends CourierSocket {
   }
 
   /**
+   * Adds a listener called each time a lost connection has been re-established.
+   *
+   * Messages sent while disconnected are not replayed, so this is the time to refetch.
+   * It is not called for the first connection.
+   *
+   * @param listener The listener function
+   * @returns A function that can be called to remove this specific listener
+   */
+  public addReconnectListener(listener: () => void): () => void {
+    this.reconnectListeners.push(listener);
+
+    return () => {
+      this.reconnectListeners = this.reconnectListeners.filter(l => l !== listener);
+    };
+  }
+
+  /**
    * Send a ping message to the server.
    *
    * ping/pong is implemented at the application layer since the browser's
@@ -189,8 +240,7 @@ export class CourierInboxSocket extends CourierSocket {
   private sendPing(): void {
     if (this.pingTransactionManager.outstandingRequests.length >= this.maxOutstandingPings) {
       this.logger?.debug('Max outstanding pings reached, retrying connection.');
-      this.close(CLOSE_CODE_NORMAL_CLOSURE, 'Max outstanding pings reached, retrying connection.');
-      this.retryConnection();
+      this.closeAndRetry(CLOSE_CODE_NORMAL_CLOSURE, 'Max outstanding pings reached, retrying connection.');
 
       return;
     }
@@ -267,15 +317,6 @@ export class CourierInboxSocket extends CourierSocket {
 
   private setConfig(config: Config): void {
     this.config = config;
-  }
-
-  /**
-   * Removes all message event listeners.
-   */
-  private clearMessageEventListeners(): void {
-    while (this.messageEventListeners.length > 0) {
-      this.messageEventListeners.pop();
-    }
   }
 
   /**

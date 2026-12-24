@@ -115,6 +115,9 @@ export interface InboxMessageEventEnvelope {
    * For other events this is undefined.
    */
   data?: InboxMessage;
+
+  /** Optional: The tenant whose messages a bulk event changed. If unset, every tenant's. */
+  accountId?: string;
 }
 
 /** Message sent by the server to indicate that the client should reconnect. */
