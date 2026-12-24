@@ -515,6 +515,11 @@ export function injectGlobalStyle(styleId: string, styles: string): HTMLStyleEle
 // @public
 export function isDarkColor(color: string): boolean;
 
+// Warning: (ae-internal-missing-underscore) The name "openActionLink" should be prefixed with an underscore because the declaration is marked as @internal
+//
+// @internal
+export function openActionLink(href?: string): void;
+
 // Warning: (ae-missing-release-tag) "readableTextColor" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public

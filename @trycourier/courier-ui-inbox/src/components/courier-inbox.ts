@@ -1,7 +1,7 @@
 import { AuthenticationListener, Courier, InboxMessage } from "@trycourier/courier-js";
 import { CourierInboxList } from "./courier-inbox-list";
 import { CourierInboxHeader } from "./courier-inbox-header";
-import { CourierBaseElement, CourierComponentThemeMode, injectGlobalStyle, registerElement } from "@trycourier/courier-ui-core";
+import { CourierBaseElement, CourierComponentThemeMode, injectGlobalStyle, openActionLink, registerElement } from "@trycourier/courier-ui-core";
 import { CourierInboxFeed, CourierInboxTab, InboxDataSet } from "../types/inbox-data-set";
 import { CourierInboxDataStoreListener } from "../datastore/datastore-listener";
 import { CourierInboxDatastore } from "../datastore/inbox-datastore";
@@ -390,13 +390,18 @@ export class CourierInbox extends CourierBaseElement {
       onMessageActionClick: (message, action, index) => {
         CourierInboxDatastore.shared.clickMessageAction({ messageId: message.messageId, action });
 
-        this.dispatchEvent(new CustomEvent('message-action-click', {
+        const notPrevented = this.dispatchEvent(new CustomEvent('message-action-click', {
           detail: { message, action, index },
           bubbles: true,
-          composed: true
+          composed: true,
+          cancelable: true
         }));
 
-        this._onMessageActionClick?.({ message, action, index });
+        if (this._onMessageActionClick) {
+          this._onMessageActionClick({ message, action, index });
+        } else if (notPrevented) {
+          openActionLink(action.href);
+        }
       },
       onMessageLongPress: (message, index) => {
         this.dispatchEvent(new CustomEvent('message-long-press', {
@@ -514,6 +519,10 @@ export class CourierInbox extends CourierBaseElement {
 
   /**
    * Registers a handler for message action click events.
+   *
+   * Without a handler, clicking an action opens its link in a new tab. A handler replaces that,
+   * and so does calling `preventDefault()` on the `message-action-click` DOM event.
+   *
    * @param handler - A function to be called when a message action is clicked.
    */
   public onMessageActionClick(handler?: (props: CourierInboxListItemActionFactoryProps) => void) {
