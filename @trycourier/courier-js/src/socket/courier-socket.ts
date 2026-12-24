@@ -106,9 +106,10 @@ export abstract class CourierSocket {
     this.closeRequested = false;
 
     return new Promise((resolve, reject) => {
-      this.webSocket = new WebSocket(this.getWebSocketUrl());
+      const webSocket = new WebSocket(this.getWebSocketUrl());
+      this.webSocket = webSocket;
 
-      this.webSocket.addEventListener('open', (event: Event) => {
+      webSocket.addEventListener('open', (event: Event) => {
         // Reset the retry attempt counter when the connection is established.
         this.retryAttempt = 0;
 
@@ -118,12 +119,11 @@ export abstract class CourierSocket {
         resolve();
       });
 
-      this.webSocket.addEventListener('message', async (event: MessageEvent) => {
+      webSocket.addEventListener('message', async (event: MessageEvent) => {
         try {
           const json = JSON.parse(event.data) as ServerMessage;
           if ('event' in json && json.event === 'reconnect') {
-            this.close(CLOSE_CODE_NORMAL_CLOSURE);
-            await this.retryConnection(json.retryAfter * 1000);
+            await this.closeAndRetry(CLOSE_CODE_NORMAL_CLOSURE, undefined, json.retryAfter * 1000);
             return;
           }
 
@@ -133,7 +133,14 @@ export abstract class CourierSocket {
         }
       });
 
-      this.webSocket.addEventListener('close', (event: CloseEvent) => {
+      webSocket.addEventListener('close', (event: CloseEvent) => {
+        // On a dead network the browser can report a close long after we asked for it, by which
+        // time a replacement may be connected. That late event says nothing about the replacement,
+        // and acting on it would stop its pings and schedule a retry it doesn't need.
+        if (this.webSocket !== webSocket) {
+          return;
+        }
+
         // Close events are fired when the connection is closed either normally or abnormally.
         //
         // The 'close' event triggers a retry if the 'close' is:
@@ -152,7 +159,13 @@ export abstract class CourierSocket {
         this.onClose(event);
       });
 
-      this.webSocket.addEventListener('error', (event: Event) => {
+      webSocket.addEventListener('error', (event: Event) => {
+        // As above: an error on a replaced connection isn't about the current one.
+        if (this.webSocket !== webSocket) {
+          reject(event);
+          return;
+        }
+
         // If the closure was requested by the application, don't retry the connection.
         // The error event may be fired for a normal closure if it occurs before the connection is established.
         if (!this.closeRequested) {
@@ -169,7 +182,7 @@ export abstract class CourierSocket {
   }
 
   /**
-   * Closes the WebSocket connection.
+   * Closes the WebSocket connection for good, until the application calls {@link connect} again.
    *
    * See {@link https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/close} for more details.
    *
@@ -177,6 +190,25 @@ export abstract class CourierSocket {
    * @param reason The WebSocket close reason.
    */
   public close(code = CLOSE_CODE_NORMAL_CLOSURE, reason?: string): void {
+    this.closeWebSocket(code, reason);
+  }
+
+  /**
+   * Closes the WebSocket connection in order to replace it with a new one.
+   *
+   * Unlike {@link close}, the application still wants to be connected, so implementations
+   * must not discard anything it registered.
+   *
+   * @param code The WebSocket close code.
+   * @param reason The WebSocket close reason.
+   * @param retryAfterMillis How long to wait before reconnecting. Defaults to the retry backoff.
+   */
+  protected async closeAndRetry(code: number, reason?: string, retryAfterMillis?: number): Promise<void> {
+    this.closeWebSocket(code, reason);
+    await this.retryConnection(retryAfterMillis);
+  }
+
+  private closeWebSocket(code: number, reason?: string): void {
     if (this.webSocket === null) {
       return;
     }
@@ -188,7 +220,6 @@ export abstract class CourierSocket {
     this.retryAttempt = 0;
 
     this.webSocket.close(code, reason);
-
   }
 
   /**
