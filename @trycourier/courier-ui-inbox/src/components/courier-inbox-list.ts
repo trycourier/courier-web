@@ -227,6 +227,10 @@ export class CourierInboxList extends CourierBaseElement {
     return !this._error && !this._isLoading && this._messages.length > 0;
   }
 
+  public get isShowingError(): boolean {
+    return this._error !== null;
+  }
+
   public setError(error: Error | null): void {
     this._error = error;
     this._isLoading = false;

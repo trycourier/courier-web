@@ -157,6 +157,7 @@ Inbox and toast let the integrator replace their main visible parts. The web com
 - Loading is a skeleton shaped like the content, never a spinner or a blank area.
 - Empty and error states are a title and one button. The inbox empty state says "No Messages" with Refresh. The inbox error state shows the error's own message with Retry. Preferences says "No preferences available" with Refresh, and shows the error's message (or "Unable to load preferences") with Retry. The theme can change the title and button text.
 - The inbox lifts its empty and error states a little above the middle of the list. The list starts below the header, so its exact middle looks low in the inbox as a whole. An inbox that sizes to its content doesn't lift them.
+- The inbox error state is only for a load that failed with no messages on screen. Messages already there stay when a reload, a read, an archive or a tracking request fails, because replacing them takes away more than the failure did. A failed read or archive is undone.
 - In the inbox, the integrator can replace each state with a factory.
 - A failure the user caused or is waiting on is shown to them, not only logged.
 
@@ -193,6 +194,7 @@ The code on `main` doesn't follow every rule above yet. Don't copy these pattern
 - The preferences empty-state button hard-codes `mode: 'system'`, so its variant defaults follow the OS instead of the component's mode.
 - The preferences theme's `title` font isn't applied. The header title is styled inline at 20px, weight 600.
 - Preferences doesn't surface a reload or save that fails while sections are on screen. A failed save quietly reverts the control. A failed inbox page load is only logged.
+- The inbox doesn't say when a read or archive fails, or when a reload the user asked for fails with messages on screen. The message quietly goes back to how it was, and the list stays as it is.
 - Preferences has no factories, so an integrator can't replace its states or parts.
 - `setLoading(true)` on preferences replaces sections already on screen with the skeleton.
 - Toast: changing auto-dismiss or its timeout after mount doesn't restyle. The dismiss button keeps its old visibility rule, and the bar keeps its old duration.
