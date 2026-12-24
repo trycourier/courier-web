@@ -84,6 +84,8 @@
     "**/jake/minimatch": "^3.1.5",
     "**/test-exclude/minimatch": "^3.1.5",
     "**/ts-node/diff": "^4.0.4",
+    "@microsoft/api-extractor/semver": "^7.8.6",
+    "**/@rushstack/node-core-library/semver": "^7.8.6",
     "**/anymatch/picomatch": "^2.3.2",
     "**/jest-util/picomatch": "^2.3.2",
     "**/micromatch/picomatch": "^2.3.2",
