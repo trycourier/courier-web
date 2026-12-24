@@ -722,15 +722,48 @@ export class CourierInboxDatastore {
   }
 
   /**
-   * Get the total unread count across all datasets.
+   * Get the number of unread messages across all datasets, not counting archived messages.
+   *
+   * A message in several datasets counts once. The one exception is a message that carries the
+   * tags of two tabs, neither of which includes the other: until it loads, only the server knows
+   * it's in both, so it counts in each.
    */
   public get totalUnreadCount(): number {
-    let unreadCount = 0;
-    for (let dataset of this._datasets.values()) {
-      unreadCount += dataset.totalUnreadCount;
+    const candidates = Array.from(this._datasets.values()).filter(dataset => dataset.holdsUnreadMessages);
+
+    // Leave out a dataset whose messages are all in another one ("Mentions" beside "All").
+    // Of two that include each other, the first stays.
+    const datasets = candidates.filter((dataset, index) =>
+      !candidates.some((other, otherIndex) =>
+        otherIndex !== index &&
+        other.includesUnreadOf(dataset) &&
+        (otherIndex < index || !dataset.includesUnreadOf(other))));
+
+    // The total can't be lower than any one tab's count. A tab that hasn't loaded, or failed to,
+    // reads zero even when it includes others that have unread messages.
+    const highestCount = Math.max(0, ...candidates.map(dataset => dataset.totalUnreadCount));
+    if (datasets.length < 2) {
+      return highestCount;
     }
 
-    return unreadCount;
+    let total = datasets.reduce((sum, dataset) => sum + dataset.totalUnreadCount, 0);
+    const seenIds = new Set<string>();
+    for (const dataset of datasets) {
+      for (const message of dataset.loadedMessages) {
+        if (message.read || seenIds.has(message.messageId)) {
+          continue;
+        }
+        seenIds.add(message.messageId);
+        total += 1;
+        for (const other of datasets) {
+          if (other.messageQualifiesForDataset(message)) {
+            total -= 1;
+          }
+        }
+      }
+    }
+
+    return Math.max(total, highestCount);
   }
 
   private async fetchNextPageForDataset(props: { dataset: CourierInboxDataset }): Promise<InboxDataSet | null> {

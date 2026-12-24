@@ -1,6 +1,6 @@
 import { InboxMessage } from "@trycourier/courier-js";
 import { CourierInboxDatastore } from "../inbox-datastore";
-import { CourierInboxFeed } from "../../types/inbox-data-set";
+import { CourierInboxDatasetFilter, CourierInboxFeed, CourierInboxTab } from "../../types/inbox-data-set";
 import { CourierInboxDataStoreListener } from "../datastore-listener";
 
 const mockGetMessages = jest.fn();
@@ -540,6 +540,68 @@ describe("CourierInboxDatastore", () => {
       expect(datastore.getDatasetById('inbox')?.messages).toHaveLength(1);
       expect(datastore.getDatasetById('inbox')?.messages[0].read).toBeDefined();
       expect(datastore.getDatasetById('inbox')?.unreadCount).toBe(0);
+    });
+  });
+
+  describe("totalUnreadCount", () => {
+    const tab = (datasetId: string, filter: CourierInboxDatasetFilter) => ({ datasetId, title: datasetId, filter });
+
+    /** Registers the tabs and gives each the unread count the server would report. */
+    const setTabs = (tabs: [CourierInboxTab, number][]) => {
+      const datastore = CourierInboxDatastore.shared;
+      datastore.registerFeeds([{ feedId: 'feed', title: 'Feed', tabs: tabs.map(([tab]) => tab) }]);
+      for (const [{ datasetId }, count] of tabs) {
+        datastore['_datasets'].get(datasetId)!.setUnreadCount(count);
+      }
+      return datastore;
+    };
+
+    it.each<[string, [CourierInboxTab, number][], number]>([
+      ["leaves out archived messages", [[tab('all', {}), 3], [tab('archive', { archived: true }), 2]], 3],
+      ["is zero with only an archive tab", [[tab('archive', { archived: true }), 2]], 0],
+      ["counts a tagged tab's messages once beside All", [[tab('mentions', { tags: ['mention'] }), 1], [tab('all', {}), 3]], 3],
+      ["counts an Unread tab's messages once beside All", [[tab('all', {}), 3], [tab('unread', { status: 'unread' }), 3]], 3],
+      ["leaves out a Read tab", [[tab('unread', { status: 'unread' }), 3], [tab('read', { status: 'read' }), 3]], 3],
+      ["counts two tabs with the same filter once", [[tab('a', { tags: ['x'] }), 2], [tab('b', { tags: ['x'] }), 2]], 2],
+      ["counts a narrower tag tab once", [[tab('one', { tags: ['x'] }), 1], [tab('two', { tags: ['x', 'y'] }), 4]], 4],
+      ["counts a more recent window once", [[tab('week', { from: '2026-01-07' }), 1], [tab('month', { from: '2026-01-01' }), 4]], 4],
+      ["shows a tab's count when the one that includes it didn't load", [[tab('all', {}), 0], [tab('mentions', { tags: ['mention'] }), 4]], 4],
+      ["shows the highest count when the tab that includes both didn't load", [[tab('all', {}), 0], [tab('x', { tags: ['x'] }), 2], [tab('y', { tags: ['y'] }), 3]], 3],
+      ["adds up tabs that don't overlap", [[tab('x', { tags: ['x'] }), 2], [tab('y', { tags: ['y'] }), 3]], 5],
+    ])("%s", (_, tabs, expected) => {
+      expect(setTabs(tabs).totalUnreadCount).toBe(expected);
+    });
+
+    it("counts a message with two tabs' tags once, as it arrives and as it's read", async () => {
+      const datastore = setTabs([[tab('x', { tags: ['x'] }), 0], [tab('y', { tags: ['y'] }), 0]]);
+      const both = { ...getMessage(), tags: ['x', 'y'] };
+
+      datastore.addMessage({ ...getMessage(), tags: ['y'] });
+      datastore.addMessage(both);
+      expect(datastore.totalUnreadCount).toBe(2);
+
+      await datastore.readMessage({ message: both });
+      expect(datastore.totalUnreadCount).toBe(1);
+    });
+
+    it("isn't lowered by a tab whose count hasn't loaded", () => {
+      const datastore = setTabs([[tab('x', { tags: ['x'] }), 0], [tab('y', { tags: ['y'] }), 0]]);
+      datastore.addMessage({ ...getMessage(), tags: ['x', 'y'] });
+      datastore['_datasets'].get('y')!.setUnreadCount(0);
+
+      expect(datastore.totalUnreadCount).toBe(1);
+    });
+
+    it("reports the same total to listeners", () => {
+      const onTotalUnreadCountChange = jest.fn();
+      const datastore = setTabs([[tab('all', {}), 0], [tab('mentions', { tags: ['mention'] }), 0]]);
+      const listener = new CourierInboxDataStoreListener({ onTotalUnreadCountChange });
+      datastore.addDataStoreListener(listener);
+
+      datastore.addMessage({ ...getMessage(), tags: ['mention'] });
+      datastore.removeDataStoreListener(listener);
+
+      expect(onTotalUnreadCountChange).toHaveBeenLastCalledWith(1);
     });
   });
 
