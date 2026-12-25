@@ -234,6 +234,66 @@ describe('CourierInboxSocket', () => {
     });
   });
 
+  describe('product events', () => {
+    it('passes {type, data} events to product listeners, not to inbox message listeners', async () => {
+      const socket = new CourierInboxSocket(OPTIONS);
+      socket.connect();
+      await mockServer.connected;
+      await expectOpeningMessages(mockServer);
+
+      const productListener = jest.fn();
+      const messageListener = jest.fn();
+      socket.addProductEventListener(productListener);
+      socket.addMessageEventListener(messageListener);
+
+      const event = { type: 'conversation:updated', data: { conversation_id: 'conv_1', change: 'status' } };
+      mockServer.send(event);
+      mockServer.send({ event: InboxMessageEvent.Read, messageId: 'm1' });
+
+      expect(productListener).toHaveBeenCalledTimes(1);
+      expect(productListener).toHaveBeenCalledWith(event);
+      expect(messageListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps product and connection listeners across a close, and reports open and close', async () => {
+      const socket = new CourierInboxSocket(OPTIONS);
+      const connection = jest.fn();
+      const productListener = jest.fn();
+      socket.addConnectionListener(connection);
+      socket.addProductEventListener(productListener);
+
+      socket.connect();
+      await mockServer.connected;
+      await expectOpeningMessages(mockServer);
+      socket.close();
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      socket.connect();
+      await mockServer.connected;
+      await expectOpeningMessages(mockServer);
+      mockServer.send({ type: 'conversation:created', data: { conversation_id: 'conv_1' } });
+
+      expect(connection.mock.calls).toEqual([[true], [false], [true]]);
+      expect(productListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps notifying other listeners when one throws', async () => {
+      const socket = new CourierInboxSocket(OPTIONS);
+      const remove = socket.addProductEventListener(() => { throw new Error('boom'); });
+      const listener = jest.fn();
+      socket.addProductEventListener(listener);
+      socket.connect();
+      await mockServer.connected;
+      await expectOpeningMessages(mockServer);
+
+      mockServer.send({ type: 'conversation:created', data: { conversation_id: 'conv_1' } });
+      remove();
+      mockServer.send({ type: 'conversation:created', data: { conversation_id: 'conv_2' } });
+
+      expect(listener).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('addMessageEventListener', () => {
     it('should return a remove function and allow removing the same listener multiple times without throwing', () => {
       const socket = new CourierInboxSocket(OPTIONS);

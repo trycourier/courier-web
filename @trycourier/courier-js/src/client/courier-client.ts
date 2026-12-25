@@ -12,6 +12,7 @@ import { TokenClient } from './token-client';
 import { Client } from './client';
 import { ListClient } from './list-client';
 import { TrackingClient } from './tracking-client';
+import { ConversationsClient } from './conversations-client';
 import { UUID } from '../utils/uuid';
 import { CourierUserAgent } from '../utils/courier-user-agent';
 
@@ -101,6 +102,7 @@ export class CourierClient extends Client {
   public readonly inbox: InboxClient;
   public readonly lists: ListClient;
   public readonly tracking: TrackingClient;
+  public readonly conversations: ConversationsClient;
 
   constructor(props: CourierProps) {
     // Determine if we should show logs (default to false)
@@ -137,6 +139,8 @@ export class CourierClient extends Client {
     this.inbox = new InboxClient(this.options);
     this.lists = new ListClient(this.options);
     this.tracking = new TrackingClient(this.options);
+    // Shares the Inbox socket: one connection per client.
+    this.conversations = new ConversationsClient(this.options, this.inbox.socket);
 
     // Warn if no authentication method is provided
     if (!this.options.jwt && !this.options.publicApiKey) {
